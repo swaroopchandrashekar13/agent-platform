@@ -3,13 +3,17 @@ import { useAuth } from "./auth";
 import { Layout } from "./components/Layout";
 import { AgentDetailPage } from "./pages/AgentDetail";
 import { AgentsPage } from "./pages/Agents";
+import { ApplicationsPage } from "./pages/Applications";
 import { ApprovalsPage } from "./pages/Approvals";
 import { CostsPage } from "./pages/Costs";
 import { ExecutionsPage } from "./pages/Executions";
+import { KnowledgePage } from "./pages/Knowledge";
 import { LivePage } from "./pages/Live";
 import { LoginPage } from "./pages/Login";
 import { ModelsPage } from "./pages/Models";
+import { OutreachPage } from "./pages/Outreach";
 import { OverviewPage } from "./pages/Overview";
+import { ProfilePage } from "./pages/Profile";
 import { SettingsPage } from "./pages/Settings";
 import { WorkflowDetailPage } from "./pages/WorkflowDetail";
 import { WorkflowRunPage } from "./pages/WorkflowRun";
@@ -35,6 +39,10 @@ export function App() {
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="costs" element={<CostsPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="knowledge" element={<KnowledgePage />} />
+            <Route path="applications" element={<ApplicationsPage />} />
+            <Route path="outreach" element={<OutreachPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

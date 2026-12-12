@@ -1,10 +1,27 @@
 # TraceForge AI
 
 A platform for running a team of AI agents with hard cost controls. Phase 1 built the
-foundation with one working agent, Phase 2 added multi-agent orchestration, and **Phase 3**
-makes the workforce observable and controlled.
+foundation with one working agent, Phase 2 added multi-agent orchestration, Phase 3 made the
+workforce observable and controlled, and **Phase 4** adds three complete workflows.
 
-## What Phase 3 adds
+## What Phase 4 adds
+
+- **Job search and application prep**: searches free job boards, scores postings against your
+  profile, tailors your resume without inventing anything, runs an honesty check, writes a
+  cover letter and files it all in an application tracker. You approve the resume and the
+  letter; applying stays with you.
+- **PhD research and professor discovery**: finds recent papers and active researchers on your
+  topic (OpenAlex and arXiv), matches them with your interests, has a reviewer check the
+  claims, and drafts a first email to each. Drafts have no address and are never sent.
+- **AI research assistant**: answers a question from your knowledge base, papers and preprints,
+  cites every claim, fact-checks the citations, and saves the approved report.
+- Profile, Applications, Research outreach and Knowledge base pages.
+- New tools: job search, OpenAlex, arXiv, knowledge base, trackers, email drafts, and an
+  `email.send` tool that is off by default and always needs approval.
+
+See [docs/WORKFLOWS_PHASE_4.md](docs/WORKFLOWS_PHASE_4.md).
+
+## What Phase 3 added
 
 - **Live execution monitoring** over a WebSocket: open runs, a streaming execution log, pause
   and cancel from the Live page.
@@ -114,6 +131,7 @@ API.
 - [Model gateway](docs/MODEL_GATEWAY.md): routing and cost controls
 - [Orchestration](docs/ORCHESTRATION.md): workflows, orchestrator, queue, recovery
 - [Control and security](docs/CONTROL_AND_SECURITY.md): live feed, costs, routing, approvals, stops, tools, sessions, secrets, audit
+- [Phase 4 workflows](docs/WORKFLOWS_PHASE_4.md): job, PhD and research workflows, tools, email
 - [Environment variables](docs/ENVIRONMENT.md)
 
 ## Layout

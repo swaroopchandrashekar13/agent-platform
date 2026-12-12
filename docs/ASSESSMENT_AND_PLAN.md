@@ -216,3 +216,28 @@ process.
 New tables (migration `0003`): `approval_requests`, `notifications`, `user_settings`,
 `system_controls`, `audit_logs`, `refresh_tokens`, `secrets`, `tool_calls`; `workflow_runs` gains
 `pause_requested`, `executions` gains `security_flags`.
+
+## L. Phase 4 status (workflows)
+
+Details in [WORKFLOWS_PHASE_4.md](WORKFLOWS_PHASE_4.md):
+
+1. Job search and application preparation: job boards, fit scoring, resume tailoring with an
+   honesty review, cover letter, application tracker. ✔
+2. PhD research and professor discovery: OpenAlex papers and researchers, arXiv preprints,
+   matching, claim review, outreach drafts. ✔
+3. AI research assistant: knowledge base, papers, preprints, cited analysis, fact check, saved
+   report. ✔
+4. Profile, knowledge base (PostgreSQL full-text search), application tracker, research
+   contacts and outbox, with API and pages. ✔
+5. Email: drafts only by default; `email.send` is external, approval-gated and off unless the
+   deployment enables SMTP. ✔
+6. Tests: 123 backend (real PostgreSQL, external APIs mocked), 19 frontend. ✔
+
+Not done in Phase 4: job boards that need accounts and semantic (embedding) search. The public
+APIs (Remotive, Arbeitnow, OpenAlex, arXiv) are mocked in tests from their documented response
+formats; the build environment's network blocks those hosts, so the tools have not yet been
+run against the live services. Try one run of each workflow after deploying.
+
+New tables (migration `0004`): `candidate_profiles`, `knowledge_documents`, `job_applications`,
+`research_contacts`, `outbox_messages`.
+

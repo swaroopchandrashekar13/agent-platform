@@ -486,3 +486,123 @@ export interface LiveCounts {
   pending_approvals: number;
   unread_notifications: number;
 }
+
+// ---------- Phase 4 workspace ----------
+
+export interface JobPreferences {
+  target_roles: string[];
+  locations: string[];
+  remote_only: boolean;
+  notes: string;
+}
+
+export interface Profile {
+  full_name: string;
+  headline: string;
+  summary: string;
+  skills: string[];
+  experience: string;
+  education: string;
+  publications: string;
+  resume_text: string;
+  research_interests: string[];
+  job_preferences: JobPreferences;
+  updated_at?: string | null;
+  complete_for?: Record<string, boolean>;
+}
+
+export interface KnowledgeSummary {
+  id: string;
+  title: string;
+  source_kind: string;
+  tags: string[];
+  is_demo: boolean;
+  created_at: string;
+  snippet: string;
+  rank: number | null;
+}
+
+export interface KnowledgeDocument {
+  id: string;
+  title: string;
+  source_kind: string;
+  source_url: string | null;
+  content: string;
+  tags: string[];
+  run_id: string | null;
+  is_demo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ApplicationStatus =
+  | "found"
+  | "shortlisted"
+  | "prepared"
+  | "applied"
+  | "interview"
+  | "offer"
+  | "rejected"
+  | "withdrawn";
+
+export interface JobApplication {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  url: string | null;
+  source: string;
+  status: ApplicationStatus;
+  fit_score: number | null;
+  fit_notes: string;
+  resume_draft: string;
+  cover_letter_draft: string;
+  notes: string;
+  is_demo: boolean;
+  run_id: string | null;
+  applied_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ContactStatus = "found" | "shortlisted" | "contacted" | "replied" | "declined" | "not_a_fit";
+
+export interface ResearchContact {
+  id: string;
+  name: string;
+  institution: string;
+  openalex_id: string | null;
+  profile_url: string | null;
+  topics: string[];
+  evidence: string;
+  fit_score: number | null;
+  status: ContactStatus;
+  notes: string;
+  is_demo: boolean;
+  run_id: string | null;
+  created_at: string;
+}
+
+export interface OutboxMessage {
+  id: string;
+  purpose: string;
+  to_address: string;
+  to_name: string;
+  subject: string;
+  body: string;
+  status: "draft" | "queued" | "sent" | "failed" | "discarded";
+  is_demo: boolean;
+  contact_id: string | null;
+  application_id: string | null;
+  run_id: string | null;
+  sent_at: string | null;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OutboxList {
+  items: OutboxMessage[];
+  sending_enabled: boolean;
+  sending_note: string;
+}

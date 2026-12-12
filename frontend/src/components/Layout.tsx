@@ -3,9 +3,12 @@ import clsx from "clsx";
 import {
   Activity,
   Bell,
+  BookOpen,
   Bot,
+  Briefcase,
   CheckSquare,
   Coins,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   Octagon,
@@ -13,6 +16,7 @@ import {
   Radio,
   Receipt,
   Settings,
+  UserRound,
   Workflow,
 } from "lucide-react";
 import { useState } from "react";
@@ -28,13 +32,17 @@ const nav = [
   { to: "/agents", label: "Agents", icon: Bot },
   { to: "/workflows", label: "Workflows", icon: Workflow },
   { to: "/executions", label: "Executions", icon: Activity },
+  { to: "/applications", label: "Applications", icon: Briefcase },
+  { to: "/outreach", label: "Research outreach", icon: GraduationCap },
+  { to: "/knowledge", label: "Knowledge base", icon: BookOpen },
+  { to: "/profile", label: "Profile", icon: UserRound },
   { to: "/costs", label: "Costs", icon: Receipt },
   { to: "/models", label: "Models & Budget", icon: Coins },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
 // Shown so the roadmap is visible; not built yet and not clickable.
-const upcoming = ["Knowledge base", "Job & research workflows", "YouTube pipeline"];
+const upcoming = ["YouTube pipeline"];
 
 function Notifications({ unread }: { unread: number }) {
   const qc = useQueryClient();

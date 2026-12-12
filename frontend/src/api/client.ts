@@ -29,6 +29,13 @@ import type {
   Overview,
   UsageSummary,
   User,
+  JobApplication,
+  KnowledgeDocument,
+  KnowledgeSummary,
+  OutboxList,
+  OutboxMessage,
+  Profile,
+  ResearchContact,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api";
@@ -240,4 +247,32 @@ export const api = {
   deleteSecret: (id: string) => request<void>(`/secrets/${id}`, { method: "DELETE" }),
   tools: () => request<ToolInfo[]>("/tools"),
   toolCalls: (runId?: string) => request<ToolCallInfo[]>(`/tool-calls${runId ? `?run_id=${runId}` : ""}`),
+
+  profile: () => request<Profile>("/profile"),
+  saveProfile: (body: Profile) => request<Profile>("/profile", { method: "PUT", body: json(body) }),
+
+  knowledge: (q?: string) =>
+    request<KnowledgeSummary[]>(`/knowledge${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  document: (id: string) => request<KnowledgeDocument>(`/knowledge/${id}`),
+  createDocument: (body: { title: string; content: string; source_kind?: string; source_url?: string; tags?: string[] }) =>
+    request<KnowledgeDocument>("/knowledge", { method: "POST", body: json(body) }),
+  deleteDocument: (id: string) => request<void>(`/knowledge/${id}`, { method: "DELETE" }),
+
+  applications: (status?: string) =>
+    request<JobApplication[]>(`/applications${status ? `?status=${status}` : ""}`),
+  addApplication: (body: { title: string; company?: string; location?: string; url?: string; notes?: string }) =>
+    request<JobApplication>("/applications", { method: "POST", body: json(body) }),
+  updateApplication: (id: string, body: Partial<Pick<JobApplication, "status" | "notes" | "resume_draft" | "cover_letter_draft">>) =>
+    request<JobApplication>(`/applications/${id}`, { method: "PATCH", body: json(body) }),
+  deleteApplication: (id: string) => request<void>(`/applications/${id}`, { method: "DELETE" }),
+
+  contacts: () => request<ResearchContact[]>("/research-contacts"),
+  updateContact: (id: string, body: { status?: string; notes?: string }) =>
+    request<ResearchContact>(`/research-contacts/${id}`, { method: "PATCH", body: json(body) }),
+  deleteContact: (id: string) => request<void>(`/research-contacts/${id}`, { method: "DELETE" }),
+
+  outbox: () => request<OutboxList>("/outbox"),
+  updateMessage: (id: string, body: { to_address?: string; to_name?: string; subject?: string; body?: string }) =>
+    request<OutboxMessage>(`/outbox/${id}`, { method: "PATCH", body: json(body) }),
+  discardMessage: (id: string) => request<OutboxMessage>(`/outbox/${id}/discard`, { method: "POST" }),
 };

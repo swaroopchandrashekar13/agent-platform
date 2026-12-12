@@ -23,7 +23,13 @@ All backend settings are read from environment variables with the `TRACEFORGE_` 
 | `TRACEFORGE_CIRCUIT_BREAKER_FAILURES` | `3` | Consecutive provider errors before a model is skipped. |
 | `TRACEFORGE_CIRCUIT_BREAKER_COOLDOWN_SECONDS` | `60` | How long a failing model is skipped. |
 | `TRACEFORGE_TOOL_HTTP_TIMEOUT_SECONDS` | `20` | Timeout for tools that fetch web pages. |
-| `TRACEFORGE_TOOL_HTTP_MAX_BYTES` | `1000000` | Largest response a fetch tool reads. |
+| `TRACEFORGE_TOOL_HTTP_MAX_BYTES` | `1000000` | Largest response a fetch tool reads (search tools allow three times this). |
+| `TRACEFORGE_OPENALEX_MAILTO` | unset | Operator contact for OpenAlex's polite pool. Never a user's address. |
+| `TRACEFORGE_EMAIL_SEND_ENABLED` | `false` | Allows the `email.send` tool. Every send still waits for the user's approval. |
+| `TRACEFORGE_SMTP_HOST` | unset | SMTP server for `email.send`. Sending stays off without it. |
+| `TRACEFORGE_SMTP_PORT` | `587` | SMTP port. |
+| `TRACEFORGE_SMTP_STARTTLS` | `true` | Use STARTTLS. |
+| `TRACEFORGE_SMTP_FROM_ADDRESS` | unset | From address. The SMTP user name and password are the user's vault secrets `smtp_username` and `smtp_password`. |
 | `TRACEFORGE_LIVE_POLL_SECONDS` | `1` | How often the live WebSocket feed checks for new events. |
 | `TRACEFORGE_ALLOW_REGISTRATION` | `true` | Allow self sign-up. The first user becomes admin. Turn off after creating your account. |
 | `TRACEFORGE_CORS_ORIGINS` | `["http://localhost:5173"]` | JSON list of allowed browser origins. |
