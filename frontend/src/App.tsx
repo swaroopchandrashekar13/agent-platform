@@ -1,0 +1,34 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./auth";
+import { Layout } from "./components/Layout";
+import { AgentDetailPage } from "./pages/AgentDetail";
+import { AgentsPage } from "./pages/Agents";
+import { ExecutionsPage } from "./pages/Executions";
+import { LoginPage } from "./pages/Login";
+import { ModelsPage } from "./pages/Models";
+import { OverviewPage } from "./pages/Overview";
+
+export function App() {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="p-8 text-sm text-zinc-500">Loading...</div>;
+  return (
+    <BrowserRouter>
+      {user ? (
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<OverviewPage />} />
+            <Route path="agents" element={<AgentsPage />} />
+            <Route path="agents/:id" element={<AgentDetailPage />} />
+            <Route path="executions" element={<ExecutionsPage />} />
+            <Route path="models" element={<ModelsPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      ) : (
+        <Routes>
+          <Route path="*" element={<LoginPage />} />
+        </Routes>
+      )}
+    </BrowserRouter>
+  );
+}
