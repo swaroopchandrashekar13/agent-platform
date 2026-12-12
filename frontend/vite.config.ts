@@ -7,7 +7,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    proxy: { "/api": process.env.VITE_API_PROXY ?? "http://localhost:8000" },
+    // ws: true carries the live feed's WebSocket through the dev proxy.
+    proxy: { "/api": { target: process.env.VITE_API_PROXY ?? "http://localhost:8000", ws: true } },
   },
   build: {
     rollupOptions: {

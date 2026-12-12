@@ -158,6 +158,10 @@ export interface WorkflowStep {
   required_sections: string[];
   min_output_chars: number;
   run_if?: StepCondition | null;
+  kind?: "agent" | "tool";
+  tool?: string | null;
+  tool_args?: Record<string, unknown>;
+  requires_approval?: boolean;
 }
 
 export interface WorkflowDefinition {
@@ -187,7 +191,15 @@ export interface WorkflowTemplate {
   example_objective: string;
 }
 
-export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "paused_budget" | "cancelled";
+export type RunStatus =
+  | "queued"
+  | "running"
+  | "awaiting_approval"
+  | "paused"
+  | "succeeded"
+  | "failed"
+  | "paused_budget"
+  | "cancelled";
 
 export interface WorkflowRun {
   id: string;
@@ -205,6 +217,7 @@ export interface WorkflowRun {
   worker_id: string | null;
   graph_epoch: number;
   cancel_requested: boolean;
+  pause_requested?: boolean;
   started_at: string | null;
   completed_at: string | null;
   created_at: string;
@@ -264,4 +277,212 @@ export interface OrchestrateResult {
   run: WorkflowRun;
   plan_source: string;
   plan_notes: string[];
+}
+
+// ---------- Phase 3: control, security, costs ----------
+
+export interface Approval {
+  id: string;
+  run_id: string | null;
+  step_key: string | null;
+  agent_id: string | null;
+  kind: "step_output" | "tool_call";
+  status: "pending" | "approved" | "rejected" | "revision_requested" | "cancelled";
+  risk: string;
+  title: string;
+  summary: string;
+  tool_name: string | null;
+  payload: { output?: string; is_demo_output?: boolean; args?: Record<string, unknown>; [k: string]: unknown };
+  edited_payload: Record<string, unknown> | null;
+  response_note: string | null;
+  decided_at: string | null;
+  created_at: string;
+  agent_name: string | null;
+  workflow_name: string | null;
+}
+
+export interface Notification {
+  id: string;
+  kind: string;
+  severity: "info" | "warning" | "critical";
+  title: string;
+  body: string;
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationList {
+  unread: number;
+  items: Notification[];
+}
+
+export interface ControlStatus {
+  agents_halted: boolean;
+  halted_at: string | null;
+  halt_reason: string | null;
+  global_halt: boolean;
+  global_halt_reason: string | null;
+  pending_approvals: number;
+  open_runs: number;
+  unread_notifications: number;
+}
+
+export interface ControlSettings {
+  local_only: boolean;
+  blocked_providers: string[];
+  blocked_models: string[];
+  preferred_models: Record<string, string>;
+  alert_thresholds: number[];
+}
+
+export interface RoutePreview {
+  task_type: string;
+  preferred: string | null;
+  candidates: { model: string; provider: string; is_paid: boolean; usable_now: boolean; note: string | null }[];
+  excluded: { model: string; reason: string }[];
+}
+
+export interface ModelStat {
+  model: string;
+  provider: string;
+  calls: number;
+  failures: number;
+  error_rate: number;
+  avg_latency_ms: number | null;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cost_usd: string;
+  circuit_open: boolean;
+}
+
+export interface AuditEntry {
+  id: number;
+  user_id: string | null;
+  action: string;
+  outcome: string;
+  target_type: string | null;
+  target_id: string | null;
+  detail: Record<string, unknown>;
+  ip: string | null;
+  created_at: string;
+}
+
+export interface SignInSession {
+  family_id: string;
+  started_at: string;
+  last_used_at: string | null;
+  expires_at: string;
+  ip: string | null;
+  user_agent: string | null;
+  current: boolean;
+}
+
+export interface SecretInfo {
+  id: string;
+  name: string;
+  kind: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+  last_used_at: string | null;
+}
+
+export interface ToolInfo {
+  name: string;
+  description: string;
+  permission: "read" | "write" | "external";
+  input_schema: Record<string, unknown>;
+  output: string;
+  auth: string;
+  rate_limit_per_minute: number;
+  timeout_seconds: number;
+  always_needs_approval: boolean;
+  enabled: boolean;
+  disabled_reason: string | null;
+}
+
+export interface ToolCallInfo {
+  id: string;
+  agent_id: string | null;
+  run_id: string | null;
+  step_key: string | null;
+  tool: string;
+  status: string;
+  args: Record<string, unknown>;
+  output: string | null;
+  error: string | null;
+  approval_id: string | null;
+  duration_ms: number | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface CostBucket {
+  key: string;
+  label: string | null;
+  calls: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cost_usd: string;
+}
+
+export interface CostForecast {
+  spent_today_usd: string;
+  spent_this_month_usd: string;
+  daily_limit_usd: string;
+  monthly_limit_usd: string;
+  avg_daily_last_7_usd: string;
+  projected_month_usd: string;
+  status: "on_track" | "at_risk" | "over_limit" | "no_spend";
+  days_until_monthly_limit: number | null;
+  note: string;
+}
+
+export interface CostOverview {
+  days: number;
+  total_cost_usd: string;
+  total_calls: number;
+  failed_calls: number;
+  demo_calls: number;
+  free_calls: number;
+  paid_calls: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  forecast: CostForecast;
+  by_day: CostBucket[];
+  by_model: CostBucket[];
+  by_provider: CostBucket[];
+  by_agent: CostBucket[];
+  by_workflow: CostBucket[];
+  agent_budgets: { agent_id: string; name: string; spent_this_month_usd: string; limit_usd: string; used_pct: number }[];
+}
+
+export interface LiveRun {
+  id: string;
+  workflow: string | null;
+  status: RunStatus;
+  objective: string;
+  cost_usd: string;
+  started_at: string | null;
+  worker_id: string | null;
+}
+
+export interface LiveEvent {
+  id: number;
+  run_id: string;
+  workflow: string | null;
+  step_key: string | null;
+  level: string;
+  event: string;
+  message: string;
+  data: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface LiveCounts {
+  pending_approvals: number;
+  unread_notifications: number;
 }

@@ -1,4 +1,16 @@
 import type {
+  Approval,
+  AuditEntry,
+  ControlSettings,
+  ControlStatus,
+  CostOverview,
+  ModelStat,
+  NotificationList,
+  RoutePreview,
+  SecretInfo,
+  SignInSession,
+  ToolCallInfo,
+  ToolInfo,
   AgentMessage,
   OrchestrateResult,
   PlanPreview,
@@ -20,13 +32,45 @@ import type {
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api";
-const TOKEN_KEY = "traceforge.token";
+
+/**
+ * The access token lives only in memory, never in localStorage, so injected script can't lift
+ * a long-lived credential. A refresh token in an HttpOnly cookie (path /api/auth) restores the
+ * session after a reload and when the 15-minute access token lapses.
+ */
+let accessToken: string | null = null;
 
 export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  get: () => accessToken,
+  set: (t: string) => {
+    accessToken = t;
+  },
+  clear: () => {
+    accessToken = null;
+  },
 };
+
+let refreshing: Promise<boolean> | null = null;
+
+/** Trade the refresh cookie for a new access token. Concurrent callers share one request. */
+export function refreshAccessToken(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const res = await fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "same-origin" });
+      if (!res.ok) {
+        tokenStore.clear();
+        return false;
+      }
+      tokenStore.set(((await res.json()) as { access_token: string }).access_token);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -50,13 +94,24 @@ function describe(detail: unknown): string {
   return "Request failed";
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const token = tokenStore.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(`${BASE}${path}`, { ...init, headers });
-  if (res.status === 401 && token) {
+  return fetch(`${BASE}${path}`, { ...init, headers, credentials: "same-origin" });
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const used = tokenStore.get();
+  const hadToken = Boolean(used);
+  let res = await send(path, init);
+  if (res.status === 401 && hadToken && !path.startsWith("/auth/")) {
+    // The access token lapsed: refresh once (unless another request already did) and retry.
+    const fresh = tokenStore.get() !== used || (await refreshAccessToken());
+    res = fresh ? await send(path, init) : res;
+  }
+  if (res.status === 401 && hadToken) {
     tokenStore.clear();
     window.dispatchEvent(new Event("traceforge:logout"));
   }
@@ -83,6 +138,10 @@ export const api = {
       body: json({ email, password }),
     }),
   me: () => request<User>("/auth/me"),
+  logout: () => request<void>("/auth/logout", { method: "POST" }),
+  logoutAll: () => request<void>("/auth/logout-all", { method: "POST" }),
+  sessions: () => request<SignInSession[]>("/auth/sessions"),
+  endSession: (familyId: string) => request<void>(`/auth/sessions/${familyId}`, { method: "DELETE" }),
   overview: () => request<Overview>("/overview"),
   agents: () => request<Agent[]>("/agents"),
   agent: (id: string) => request<Agent>(`/agents/${id}`),
@@ -134,4 +193,51 @@ export const api = {
       method: "POST",
       body: json({ objective, ...(budget_limit_usd ? { budget_limit_usd } : {}) }),
     }),
+  pauseRun: (id: string) => request<WorkflowRun>(`/workflow-runs/${id}/pause`, { method: "POST" }),
+
+  approvals: (status?: string, runId?: string) => {
+    const q = new URLSearchParams();
+    if (status) q.set("status", status);
+    if (runId) q.set("run_id", runId);
+    return request<Approval[]>(`/approvals${q.size ? `?${q}` : ""}`);
+  },
+  approve: (id: string, edited_payload?: Record<string, unknown>, note?: string) =>
+    request<Approval>(`/approvals/${id}/approve`, {
+      method: "POST",
+      body: json({ ...(edited_payload ? { edited_payload } : {}), ...(note ? { note } : {}) }),
+    }),
+  reject: (id: string, note?: string) =>
+    request<Approval>(`/approvals/${id}/reject`, { method: "POST", body: json(note ? { note } : {}) }),
+  revise: (id: string, feedback: string) =>
+    request<Approval>(`/approvals/${id}/revise`, { method: "POST", body: json({ feedback }) }),
+
+  notifications: (unreadOnly = false) =>
+    request<NotificationList>(`/notifications${unreadOnly ? "?unread_only=true" : ""}`),
+  markRead: (id: string) => request<void>(`/notifications/${id}/read`, { method: "POST" }),
+  markAllRead: () => request<void>("/notifications/read-all", { method: "POST" }),
+
+  controlStatus: () => request<ControlStatus>("/control/status"),
+  stopAll: (reason?: string) =>
+    request<ControlStatus>("/control/stop-all", { method: "POST", body: json({ reason }) }),
+  resumeAll: () => request<ControlStatus>("/control/resume", { method: "POST" }),
+  globalHalt: (on: boolean, reason?: string) =>
+    request<ControlStatus>("/admin/halt", { method: "POST", body: json({ on, reason }) }),
+
+  controlSettings: () => request<ControlSettings>("/settings/controls"),
+  updateControlSettings: (body: Partial<ControlSettings>) =>
+    request<ControlSettings>("/settings/controls", { method: "PUT", body: json(body) }),
+  routingPreview: (taskType: string) =>
+    request<RoutePreview>(`/routing/preview?task_type=${encodeURIComponent(taskType)}`),
+  modelStats: (days = 30) => request<ModelStat[]>(`/models/stats?days=${days}`),
+  costs: (days = 30) => request<CostOverview>(`/costs/overview?days=${days}`),
+
+  audit: (allUsers = false) => request<AuditEntry[]>(`/audit${allUsers ? "?all_users=true" : ""}`),
+  secrets: () => request<SecretInfo[]>("/secrets"),
+  createSecret: (body: { name: string; value: string; kind: string; description?: string }) =>
+    request<SecretInfo>("/secrets", { method: "POST", body: json(body) }),
+  rotateSecret: (id: string, value: string) =>
+    request<SecretInfo>(`/secrets/${id}`, { method: "PUT", body: json({ value }) }),
+  deleteSecret: (id: string) => request<void>(`/secrets/${id}`, { method: "DELETE" }),
+  tools: () => request<ToolInfo[]>("/tools"),
+  toolCalls: (runId?: string) => request<ToolCallInfo[]>(`/tool-calls${runId ? `?run_id=${runId}` : ""}`),
 };

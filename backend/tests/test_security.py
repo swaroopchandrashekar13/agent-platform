@@ -213,11 +213,9 @@ async def test_secrets_unavailable_without_a_vault_key(client, auth, monkeypatch
     from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "secrets_key", None)
-    vault.cipher.cache_clear() if hasattr(vault.cipher, "cache_clear") else None
     r = await client.post("/api/secrets", headers=auth, json={"name": "x.key", "value": "v"})
     assert r.status_code == 503
     monkeypatch.undo()
-    vault.cipher.cache_clear() if hasattr(vault.cipher, "cache_clear") else None
 
 
 @pytest.mark.parametrize(
