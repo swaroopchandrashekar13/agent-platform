@@ -1,0 +1,49 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from fastapi import APIRouter
+from sqlalchemy import func, select, text
+
+from app.api.deps import CurrentUser, GatewayDep, SessionDep
+from app.gateway.budget import _period_starts, spend_since
+from app.models import Agent, AgentStatus, Execution, ExecutionStatus
+
+router = APIRouter(tags=["overview"])
+
+
+@router.get("/overview")
+async def overview(user: CurrentUser, session: SessionDep, gateway: GatewayDep) -> dict:
+    agents_total, agents_active = (
+        await session.execute(
+            select(
+                func.count(Agent.id),
+                func.count(Agent.id).filter(Agent.status == AgentStatus.active),
+            ).where(Agent.owner_id == user.id)
+        )
+    ).one()
+    status_counts = dict(
+        (
+            await session.execute(
+                select(Execution.status, func.count(Execution.id))
+                .where(Execution.user_id == user.id)
+                .group_by(Execution.status)
+            )
+        ).all()
+    )
+    day_start, month_start = _period_starts(datetime.now(UTC))
+    health = await gateway.provider_health()
+    return {
+        "agents_total": agents_total,
+        "agents_active": agents_active,
+        "executions": {s.value: int(status_counts.get(s, 0)) for s in ExecutionStatus},
+        "spend_today_usd": str(await spend_since(session, user.id, day_start)),
+        "spend_month_usd": str(await spend_since(session, user.id, month_start)),
+        "providers": health,
+    }
+
+
+@router.get("/health", tags=["health"])
+async def health(session: SessionDep) -> dict:
+    await session.execute(text("SELECT 1"))
+    return {"status": "ok", "database": "ok"}
