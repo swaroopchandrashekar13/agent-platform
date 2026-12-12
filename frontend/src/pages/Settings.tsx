@@ -7,7 +7,7 @@ import type { ControlSettings } from "../api/types";
 import { useAuth } from "../auth";
 import { Badge, Button, Card, Empty, ErrorNote, Field, Input, PageHeader, Select, when } from "../components/ui";
 
-const TASK_TYPES = ["general", "classification", "summarization", "research", "reasoning", "code"];
+const TASK_TYPES = ["general", "classification", "summarization", "research", "reasoning", "code", "writing"];
 const TABS = ["Routing & alerts", "Sign-in sessions", "Secrets", "Tools", "Audit log", "Emergency stop"] as const;
 type Tab = (typeof TABS)[number];
 

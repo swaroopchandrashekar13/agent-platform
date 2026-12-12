@@ -23,6 +23,7 @@ from app.api.routes import (
     overview,
     security,
     workflows,
+    workspace,
 )
 from app.core.config import get_settings
 from app.core.db import dispose_engine, get_sessionmaker, init_engine
@@ -87,7 +88,7 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_json)
-    app = FastAPI(title="TraceForge AI", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="TraceForge AI", version="0.4.0", lifespan=lifespan)
     app.state.limiter = RateLimiter()
     app.add_middleware(
         CORSMiddleware,
@@ -129,6 +130,7 @@ def create_app() -> FastAPI:
         costs.router,
         security.router,
         live.router,
+        workspace.router,
     ):
         app.include_router(r, prefix="/api")
     return app

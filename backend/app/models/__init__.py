@@ -20,8 +20,26 @@ from app.models.workflow import (
     WorkflowRun,
     WorkflowStepRun,
 )
+from app.models.workspace import (
+    ApplicationStatus,
+    CandidateProfile,
+    ContactStatus,
+    JobApplication,
+    KnowledgeDocument,
+    OutboxMessage,
+    OutboxStatus,
+    ResearchContact,
+)
 
 __all__ = [
+    "ApplicationStatus",
+    "CandidateProfile",
+    "ContactStatus",
+    "JobApplication",
+    "KnowledgeDocument",
+    "OutboxMessage",
+    "OutboxStatus",
+    "ResearchContact",
     "ACTIVE_RUN_STATUSES",
     "OPEN_RUN_STATUSES",
     "ApprovalKind",

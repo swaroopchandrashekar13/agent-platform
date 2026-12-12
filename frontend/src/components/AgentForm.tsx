@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import type { Agent, AgentInput } from "../api/types";
 import { Button, ErrorNote, Field, Input, Select, Textarea } from "./ui";
 
-const TASK_TYPES = ["general", "classification", "summarization", "research", "reasoning", "code"];
+const TASK_TYPES = ["general", "classification", "summarization", "research", "reasoning", "code", "writing"];
 
 const blank: Partial<AgentInput> = {
   name: "",

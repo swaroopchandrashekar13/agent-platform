@@ -22,7 +22,7 @@ def agent_from_template(owner_id: uuid.UUID, key: str, *, name: str | None = Non
         model=tpl.model,
         task_type=tpl.task_type,
         system_prompt=tpl.system_prompt,
-        tools=[],
+        tools=list(tpl.tools),
         max_iterations=tpl.max_iterations,
         budget_limit_usd=tpl.budget_limit_usd,
         approval_required=tpl.approval_required,
@@ -31,19 +31,23 @@ def agent_from_template(owner_id: uuid.UUID, key: str, *, name: str | None = Non
 
 
 async def get_or_install_template_agent(
-    session: AsyncSession, owner_id: uuid.UUID, key: str
+    session: AsyncSession, owner_id: uuid.UUID, key: str, tools: set[str] | None = None
 ) -> Agent:
-    """Reuse the owner's agent installed from this template, or install it (caller commits)."""
-    existing = (
+    """Reuse the owner's agent installed from this template, or install it (caller commits).
+
+    An installed agent is reused only if it still has every tool the workflow needs; if the
+    user took a tool away, a fresh copy is installed rather than changing their agent.
+    """
+    candidates = (
         await session.execute(
             select(Agent)
             .where(Agent.owner_id == owner_id, Agent.template_key == key)
             .order_by(Agent.created_at)
-            .limit(1)
         )
-    ).scalar_one_or_none()
-    if existing is not None:
-        return existing
+    ).scalars()
+    for existing in candidates:
+        if (tools or set()) <= set(existing.tools or []):
+            return existing
     names = set(
         (await session.execute(select(Agent.name).where(Agent.owner_id == owner_id))).scalars()
     )

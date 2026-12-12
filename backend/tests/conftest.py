@@ -74,7 +74,8 @@ async def clean_tables(engine, checkpoint_saver):
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE notifications, audit_logs, refresh_tokens, secrets, tool_calls, "
+                "TRUNCATE outbox_messages, research_contacts, job_applications, "
+                "knowledge_documents, candidate_profiles, notifications, audit_logs, refresh_tokens, secrets, tool_calls, "
                 "approval_requests, user_settings, system_controls, "
                 "workflow_events, agent_messages, workflow_step_runs, workflow_runs, "
                 "workflows, usage_records, executions, agents, budget_policies, users, "

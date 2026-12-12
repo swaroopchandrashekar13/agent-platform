@@ -50,8 +50,8 @@ class Tool:
     rate_limit_per_minute: ClassVar[int] = 30
     timeout_seconds: ClassVar[float] = 30.0
     # A tool can be registered but switched off for the deployment (for example publishing).
-    enabled: ClassVar[bool] = True
-    disabled_reason: ClassVar[str | None] = None
+    enabled: bool = True
+    disabled_reason: str | None = None
 
     async def run(self, ctx: ToolContext, args: BaseModel) -> ToolResult:  # pragma: no cover
         raise NotImplementedError

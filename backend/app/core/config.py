@@ -67,6 +67,18 @@ class Settings(BaseSettings):
     # Tools
     tool_http_timeout_seconds: float = 20.0
     tool_http_max_bytes: int = 1_000_000
+    # Optional operator contact for OpenAlex's "polite pool". Never set it to a user's address.
+    openalex_mailto: str | None = None
+
+    # Email (Phase 4). Drafts always stay in the TraceForge outbox. Sending is off unless the
+    # deployment turns it on, and even then every send waits for the user's approval.
+    # The SMTP user name and password come from the user's secret vault
+    # (secrets "smtp_username" and "smtp_password"), never from prompts or the frontend.
+    email_send_enabled: bool = False
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_starttls: bool = True
+    smtp_from_address: str | None = None
 
     # Live monitoring (WebSocket): how often the server checks for new events.
     live_poll_seconds: float = 1.0
