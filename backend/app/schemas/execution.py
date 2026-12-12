@@ -14,6 +14,8 @@ class ExecutionOut(BaseModel):
     user_id: uuid.UUID
     agent_id: uuid.UUID
     workflow_id: uuid.UUID | None
+    workflow_run_id: uuid.UUID | None = None
+    step_key: str | None = None
     status: str
     input: dict
     output: str | None

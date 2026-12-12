@@ -49,8 +49,24 @@ class AgentRuntime:
         self.gateway = gateway
 
     async def run(
-        self, session: AsyncSession, *, agent: Agent, user_id: uuid.UUID, input_text: str
+        self,
+        session: AsyncSession,
+        *,
+        agent: Agent,
+        user_id: uuid.UUID,
+        input_text: str,
+        workflow_id: uuid.UUID | None = None,
+        workflow_run_id: uuid.UUID | None = None,
+        step_key: str | None = None,
+        task_type: str | None = None,
+        context: list[ChatMessage] | None = None,
     ) -> Execution:
+        """Run one agent once.
+
+        `context` holds earlier turns (for example revision feedback from the orchestrator);
+        the input is always the last user message. Workflow fields tie the execution and its
+        model calls to a workflow run so per-run budgets and logs work.
+        """
         if agent.status != AgentStatus.active:
             raise AgentInactiveError(f"Agent '{agent.name}' is inactive")
 
@@ -60,13 +76,16 @@ class AgentRuntime:
             status=ExecutionStatus.running,
             input={"text": input_text},
             started_at=datetime.now(UTC),
+            workflow_id=workflow_id,
+            workflow_run_id=workflow_run_id,
+            step_key=step_key,
         )
         session.add(execution)
         await session.commit()  # visible as running before the model call starts
 
         policy = await session.get(BudgetPolicy, user_id)
         max_tokens = policy.max_tokens_per_request if policy else 2048
-        messages = [ChatMessage(role="user", content=wrap_input(input_text))]
+        messages = [*(context or []), ChatMessage(role="user", content=wrap_input(input_text))]
 
         try:
             for iteration in range(1, agent.max_iterations + 1):
@@ -79,8 +98,9 @@ class AgentRuntime:
                         system=build_system_prompt(agent),
                         messages=messages,
                         model=agent.model,
-                        task_type=agent.task_type,
+                        task_type=task_type or agent.task_type,
                         max_tokens=max_tokens,
+                        workflow_run_id=workflow_run_id,
                     )
                 )
                 execution.prompt_tokens += result.prompt_tokens

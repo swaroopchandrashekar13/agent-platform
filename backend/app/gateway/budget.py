@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.gateway.registry import ModelSpec
-from app.models import Agent, BudgetPolicy, UsageRecord, UsageStatus
+from app.models import Agent, BudgetPolicy, UsageRecord, UsageStatus, WorkflowRun
 
 
 class BudgetDenied(Exception):
@@ -76,6 +76,7 @@ class BudgetGuard:
         max_output_tokens: int,
         agent_id: uuid.UUID | None,
         execution_id: uuid.UUID | None,
+        workflow_run_id: uuid.UUID | None = None,
         now: datetime | None = None,
     ) -> Reservation:
         now = now or datetime.now(UTC)
@@ -149,6 +150,22 @@ class BudgetGuard:
                                 agent.budget_limit_usd,
                             )
                         )
+                if workflow_run_id is not None:
+                    run = await session.get(WorkflowRun, workflow_run_id)
+                    if run is not None:
+                        checks.append(
+                            (
+                                "workflow run",
+                                "workflow_limit",
+                                await spend_since(
+                                    session,
+                                    user_id,
+                                    run.created_at,
+                                    workflow_run_id=workflow_run_id,
+                                ),
+                                run.budget_limit_usd,
+                            )
+                        )
                 for label, code, spent, limit in checks:
                     if spent + estimate > limit:
                         raise BudgetDenied(
@@ -161,6 +178,7 @@ class BudgetGuard:
                 user_id=user_id,
                 agent_id=agent_id,
                 execution_id=execution_id,
+                workflow_run_id=workflow_run_id,
                 provider=spec.provider,
                 model=spec.id,
                 status=UsageStatus.reserved,

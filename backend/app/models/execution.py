@@ -29,7 +29,12 @@ class Execution(UUIDPk, Timestamps, Base):
     agent_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("agents.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    workflow_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)  # Phase 2
+    # Set when the execution is a step of a workflow run.
+    workflow_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    workflow_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workflow_runs.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    step_key: Mapped[str | None] = mapped_column(String(60), nullable=True)
     status: Mapped[ExecutionStatus] = mapped_column(
         Enum(
             ExecutionStatus,

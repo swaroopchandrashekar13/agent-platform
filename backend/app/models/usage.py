@@ -32,6 +32,9 @@ class UsageRecord(UUIDPk, Timestamps, Base):
     execution_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("executions.id", ondelete="SET NULL"), index=True, nullable=True
     )
+    workflow_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workflow_runs.id", ondelete="SET NULL"), index=True, nullable=True
+    )
     provider: Mapped[str] = mapped_column(String(60), nullable=False)
     model: Mapped[str] = mapped_column(String(200), nullable=False)
     status: Mapped[UsageStatus] = mapped_column(

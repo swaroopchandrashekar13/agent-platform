@@ -40,6 +40,7 @@ class GatewayRequest:
     temperature: float | None = None
     agent_id: uuid.UUID | None = None
     execution_id: uuid.UUID | None = None
+    workflow_run_id: uuid.UUID | None = None
 
 
 @dataclass
@@ -156,6 +157,7 @@ class ModelGateway:
                     max_output_tokens=request.max_tokens,
                     agent_id=request.agent_id,
                     execution_id=request.execution_id,
+                    workflow_run_id=request.workflow_run_id,
                 )
             except BudgetDenied as denied:
                 attempts.append(Attempt(spec.id, spec.provider, "budget_denied", denied.reason))
