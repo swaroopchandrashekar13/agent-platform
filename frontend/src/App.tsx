@@ -7,6 +7,9 @@ import { ExecutionsPage } from "./pages/Executions";
 import { LoginPage } from "./pages/Login";
 import { ModelsPage } from "./pages/Models";
 import { OverviewPage } from "./pages/Overview";
+import { WorkflowDetailPage } from "./pages/WorkflowDetail";
+import { WorkflowRunPage } from "./pages/WorkflowRun";
+import { WorkflowsPage } from "./pages/Workflows";
 
 export function App() {
   const { user, loading } = useAuth();
@@ -19,6 +22,9 @@ export function App() {
             <Route index element={<OverviewPage />} />
             <Route path="agents" element={<AgentsPage />} />
             <Route path="agents/:id" element={<AgentDetailPage />} />
+            <Route path="workflows" element={<WorkflowsPage />} />
+            <Route path="workflows/:id" element={<WorkflowDetailPage />} />
+            <Route path="runs/:id" element={<WorkflowRunPage />} />
             <Route path="executions" element={<ExecutionsPage />} />
             <Route path="models" element={<ModelsPage />} />
           </Route>

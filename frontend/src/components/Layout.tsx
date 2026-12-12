@@ -1,17 +1,18 @@
 import clsx from "clsx";
-import { Activity, Bot, Coins, LayoutDashboard, LogOut } from "lucide-react";
+import { Activity, Bot, Coins, LayoutDashboard, LogOut, Workflow } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth";
 
 const nav = [
   { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/agents", label: "Agents", icon: Bot },
+  { to: "/workflows", label: "Workflows", icon: Workflow },
   { to: "/executions", label: "Executions", icon: Activity },
   { to: "/models", label: "Models & Budget", icon: Coins },
 ];
 
 // Shown so the roadmap is visible; these sections are not built yet and are not clickable.
-const upcoming = ["Workflows", "Live execution", "Knowledge base", "Approvals"];
+const upcoming = ["Live streaming", "Knowledge base", "Approvals"];
 
 export function Layout() {
   const { user, logout } = useAuth();

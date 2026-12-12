@@ -1,4 +1,12 @@
 import type {
+  AgentMessage,
+  OrchestrateResult,
+  PlanPreview,
+  RunEvent,
+  Workflow,
+  WorkflowRun,
+  WorkflowRunDetail,
+  WorkflowTemplate,
   Agent,
   AgentInput,
   AgentTemplate,
@@ -96,4 +104,34 @@ export const api = {
   updateBudget: (body: Partial<BudgetPolicy>) =>
     request<BudgetStatus>("/budget", { method: "PUT", body: json(body) }),
   usage: (days = 30) => request<UsageSummary>(`/usage/summary?days=${days}`),
+
+  workflows: () => request<Workflow[]>("/workflows"),
+  workflow: (id: string) => request<Workflow>(`/workflows/${id}`),
+  deleteWorkflow: (id: string) => request<void>(`/workflows/${id}`, { method: "DELETE" }),
+  workflowTemplates: () => request<WorkflowTemplate[]>("/workflow-templates"),
+  installWorkflowTemplate: (key: string) =>
+    request<Workflow>(`/workflow-templates/${key}/install`, { method: "POST" }),
+  startRun: (workflowId: string, objective: string, budget_limit_usd?: string) =>
+    request<WorkflowRun>(`/workflows/${workflowId}/runs`, {
+      method: "POST",
+      body: json({ objective, ...(budget_limit_usd ? { budget_limit_usd } : {}) }),
+    }),
+  runs: (workflowId?: string) =>
+    request<WorkflowRun[]>(`/workflow-runs${workflowId ? `?workflow_id=${workflowId}` : ""}`),
+  run: (id: string) => request<WorkflowRunDetail>(`/workflow-runs/${id}`),
+  runEvents: (id: string, after = 0) => request<RunEvent[]>(`/workflow-runs/${id}/events?after=${after}`),
+  runMessages: (id: string) => request<AgentMessage[]>(`/workflow-runs/${id}/messages`),
+  cancelRun: (id: string) => request<WorkflowRun>(`/workflow-runs/${id}/cancel`, { method: "POST" }),
+  resumeRun: (id: string, budget_limit_usd?: string) =>
+    request<WorkflowRun>(`/workflow-runs/${id}/resume`, {
+      method: "POST",
+      body: json(budget_limit_usd ? { budget_limit_usd } : {}),
+    }),
+  planObjective: (objective: string) =>
+    request<PlanPreview>("/orchestrator/plan", { method: "POST", body: json({ objective }) }),
+  orchestrate: (objective: string, budget_limit_usd?: string) =>
+    request<OrchestrateResult>("/orchestrator/run", {
+      method: "POST",
+      body: json({ objective, ...(budget_limit_usd ? { budget_limit_usd } : {}) }),
+    }),
 };

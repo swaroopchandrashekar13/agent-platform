@@ -133,7 +133,135 @@ export interface Overview {
   agents_total: number;
   agents_active: number;
   executions: Record<ExecutionStatus, number>;
+  workflow_runs?: Record<string, number>;
   spend_today_usd: string;
   spend_month_usd: string;
   providers: ProviderHealth[];
+}
+
+// ---------- workflows (Phase 2) ----------
+
+export interface StepCondition {
+  step: string;
+  output_contains?: string | null;
+  output_not_contains?: string | null;
+}
+
+export interface WorkflowStep {
+  key: string;
+  title: string;
+  agent_id: string;
+  instructions: string;
+  depends_on: string[];
+  task_type?: string | null;
+  max_retries: number;
+  required_sections: string[];
+  min_output_chars: number;
+  run_if?: StepCondition | null;
+}
+
+export interface WorkflowDefinition {
+  version: 1;
+  steps: WorkflowStep[];
+  final_output: string;
+}
+
+export interface Workflow {
+  id: string;
+  name: string;
+  description: string;
+  definition: WorkflowDefinition;
+  budget_limit_usd: string;
+  source: string;
+  objective: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkflowTemplate {
+  key: string;
+  name: string;
+  description: string;
+  step_count: number;
+  agent_templates: string[];
+  example_objective: string;
+}
+
+export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "paused_budget" | "cancelled";
+
+export interface WorkflowRun {
+  id: string;
+  workflow_id: string;
+  status: RunStatus;
+  objective: string;
+  output: string | null;
+  error: string | null;
+  budget_limit_usd: string;
+  cost_usd: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  is_demo_output: boolean;
+  claims: number;
+  worker_id: string | null;
+  graph_epoch: number;
+  cancel_requested: boolean;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface StepRun {
+  step_key: string;
+  agent_id: string | null;
+  status: string;
+  attempts: number;
+  execution_ids: string[];
+  output: string | null;
+  error: string | null;
+  verification: { ok?: boolean; checks?: { check: string; passed: boolean; note?: string }[] };
+  is_demo_output: boolean;
+  cost_usd: string;
+  started_at: string | null;
+  completed_at: string | null;
+}
+
+export interface WorkflowRunDetail extends WorkflowRun {
+  workflow_name: string;
+  definition: WorkflowDefinition;
+  steps: StepRun[];
+  spent_so_far_usd: string;
+}
+
+export interface RunEvent {
+  id: number;
+  step_key: string | null;
+  level: "info" | "warning" | "error";
+  event: string;
+  message: string;
+  data: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AgentMessage {
+  id: string;
+  from_step: string | null;
+  from_agent_id: string | null;
+  to_step: string | null;
+  kind: string;
+  content: string;
+  created_at: string;
+}
+
+export interface PlanPreview {
+  name: string;
+  definition: WorkflowDefinition;
+  source: string;
+  notes: string[];
+}
+
+export interface OrchestrateResult {
+  workflow: Workflow;
+  run: WorkflowRun;
+  plan_source: string;
+  plan_notes: string[];
 }

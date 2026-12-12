@@ -89,10 +89,13 @@ const statusTone: Record<string, keyof typeof tones> = {
   pending: "zinc",
   active: "green",
   inactive: "zinc",
+  queued: "zinc",
+  cancelled: "zinc",
+  skipped: "zinc",
 };
 
 export function StatusBadge({ status }: { status: string }) {
-  return <Badge tone={statusTone[status] ?? "zinc"}>{status.replace("_", " ")}</Badge>;
+  return <Badge tone={statusTone[status] ?? "zinc"}>{status.replaceAll("_", " ")}</Badge>;
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
