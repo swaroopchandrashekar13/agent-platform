@@ -33,6 +33,9 @@ from app.gateway.providers.demo import DemoProvider  # noqa: E402
 from app.gateway.providers.ollama import OllamaProvider  # noqa: E402
 from app.gateway.registry import ModelCatalog  # noqa: E402
 from app.main import app  # noqa: E402
+from app.orchestrator.checkpoint import Checkpointer  # noqa: E402
+from app.orchestrator.engine import WorkflowEngine  # noqa: E402
+from app.orchestrator.worker import WorkflowWorker  # noqa: E402
 
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -55,11 +58,24 @@ async def engine(migrated_db):
     await db_module.dispose_engine()
 
 
+@pytest.fixture(scope="session")
+async def checkpoint_saver(engine):
+    """LangGraph's PostgreSQL checkpointer on the test database (creates its tables)."""
+    cp = Checkpointer(TEST_DB)
+    saver = await cp.open()
+    yield saver
+    await cp.close()
+
+
 @pytest.fixture(autouse=True)
-async def clean_tables(engine):
+async def clean_tables(engine, checkpoint_saver):
     async with engine.begin() as conn:
         await conn.execute(
-            text("TRUNCATE usage_records, executions, agents, budget_policies, users CASCADE")
+            text(
+                "TRUNCATE workflow_events, agent_messages, workflow_step_runs, workflow_runs, "
+                "workflows, usage_records, executions, agents, budget_policies, users, "
+                "checkpoints, checkpoint_blobs, checkpoint_writes CASCADE"
+            )
         )
     yield
 
@@ -172,3 +188,10 @@ async def register_and_login(client, email="owner@example.com", password="correc
 async def auth(client):
     headers, _ = await register_and_login(client)
     return headers
+
+
+def build_worker(
+    sessionmaker, gateway: ModelGateway, saver, *, worker_id: str = "test-worker", **kwargs
+) -> WorkflowWorker:
+    engine = WorkflowEngine(sessionmaker, AgentRuntime(gateway), saver, retry_backoff_seconds=0)
+    return WorkflowWorker(sessionmaker, engine, worker_id=worker_id, **kwargs)

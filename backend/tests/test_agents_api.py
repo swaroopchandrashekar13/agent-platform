@@ -56,7 +56,11 @@ async def test_agents_are_private_to_their_owner(client, auth):
 
 async def test_template_install(client, auth):
     templates = (await client.get("/api/agent-templates", headers=auth)).json()
-    assert [t["key"] for t in templates] == ["research-brief"]
+    assert [t["key"] for t in templates] == [
+        "research-brief",
+        "critical-reviewer",
+        "report-writer",
+    ]
     r = await client.post("/api/agent-templates/research-brief/install", headers=auth)
     assert r.status_code == 201
     assert r.json()["template_key"] == "research-brief"
