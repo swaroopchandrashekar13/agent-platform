@@ -80,6 +80,26 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
     smtp_from_address: str | None = None
 
+    # Media (Phase 5). Generated voice-overs, videos and thumbnails are stored here, one folder
+    # per user, and only served to their owner. Rendering uses the local ffmpeg binary; the
+    # voice-over uses ffmpeg's built-in flite speech synthesiser (free, offline).
+    media_root: str = "./data/media"
+    ffmpeg_path: str = "ffmpeg"
+    ffprobe_path: str = "ffprobe"
+    media_timeout_seconds: float = 300.0
+    media_max_video_seconds: int = 900
+    media_max_user_bytes: int = 2_000_000_000
+
+    # YouTube (Phase 5). The OAuth client belongs to the deployment (a Google Cloud project);
+    # each user's refresh token is kept in their secret vault. Uploading is off unless the
+    # deployment turns it on, and even then every upload waits for the user's approval.
+    youtube_client_id: str | None = None
+    youtube_client_secret: SecretStr | None = None
+    youtube_redirect_uri: str = "http://localhost:8000/api/youtube/callback"
+    youtube_publish_enabled: bool = False
+    # Where the OAuth callback sends the browser afterwards.
+    frontend_base_url: str = "http://localhost:5173"
+
     # Live monitoring (WebSocket): how often the server checks for new events.
     live_poll_seconds: float = 1.0
 

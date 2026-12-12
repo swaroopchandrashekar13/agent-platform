@@ -14,6 +14,10 @@ os.environ["TRACEFORGE_JWT_SECRET"] = "test-secret-not-for-production-0123456789
 os.environ["TRACEFORGE_LOG_JSON"] = "false"
 os.environ["TRACEFORGE_LOG_LEVEL"] = "WARNING"
 # A fixed test-only Fernet key for the secret vault.
+import tempfile  # noqa: E402
+
+# Media files made by tests go to a throwaway folder.
+os.environ["TRACEFORGE_MEDIA_ROOT"] = tempfile.mkdtemp(prefix="traceforge-media-")
 os.environ["TRACEFORGE_SECRETS_KEY"] = "Y2FzZS10ZXN0LWtleS1ub3QtZm9yLXByb2R1Y3Rpb24="
 
 import json  # noqa: E402
@@ -74,7 +78,7 @@ async def clean_tables(engine, checkpoint_saver):
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE outbox_messages, research_contacts, job_applications, "
+                "TRUNCATE video_stats, media_assets, youtube_connections, video_projects, outbox_messages, research_contacts, job_applications, "
                 "knowledge_documents, candidate_profiles, notifications, audit_logs, refresh_tokens, secrets, tool_calls, "
                 "approval_requests, user_settings, system_controls, "
                 "workflow_events, agent_messages, workflow_step_runs, workflow_runs, "

@@ -5,6 +5,15 @@ from app.models.approval import ApprovalKind, ApprovalRequest, ApprovalStatus
 from app.models.budget import BudgetPolicy
 from app.models.control import Notification, SystemControl, UserSettings
 from app.models.execution import Execution, ExecutionStatus
+from app.models.media import (
+    AssetKind,
+    MediaAsset,
+    Privacy,
+    VideoProject,
+    VideoStats,
+    VideoStatus,
+    YouTubeConnection,
+)
 from app.models.security import AuditLog, RefreshToken, Secret, ToolCall
 from app.models.usage import UsageRecord, UsageStatus
 from app.models.user import User, UserRole
@@ -32,6 +41,13 @@ from app.models.workspace import (
 )
 
 __all__ = [
+    "AssetKind",
+    "MediaAsset",
+    "Privacy",
+    "VideoProject",
+    "VideoStats",
+    "VideoStatus",
+    "YouTubeConnection",
     "ApplicationStatus",
     "CandidateProfile",
     "ContactStatus",

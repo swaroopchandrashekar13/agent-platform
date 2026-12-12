@@ -32,6 +32,16 @@ class ToolRegistry:
 def default_tools() -> list[Tool]:
     from app.tools.builtin import InAppNotify, WebFetch
     from app.tools.email import EmailSend
+    from app.tools.media import (
+        MediaRender,
+        MediaThumbnail,
+        MediaVoiceover,
+        VideoCreate,
+        VideoSaveScript,
+        VideoSummary,
+        YouTubePublish,
+        YouTubeSearch,
+    )
     from app.tools.research import ArxivSearch, JobSearch, ScholarAuthors, ScholarWorks
     from app.tools.workspace import (
         ContactsSave,
@@ -56,6 +66,14 @@ def default_tools() -> list[Tool]:
         ContactsSave(),
         EmailDraft(),
         EmailSend(),
+        VideoCreate(),
+        VideoSaveScript(),
+        MediaVoiceover(),
+        MediaRender(),
+        MediaThumbnail(),
+        VideoSummary(),
+        YouTubeSearch(),
+        YouTubePublish(),
     ]
 
 

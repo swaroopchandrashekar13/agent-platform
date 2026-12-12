@@ -63,3 +63,43 @@ async def read_secret(session: AsyncSession, owner_id: uuid.UUID, name: str) -> 
     value = decrypt(secret.ciphertext)
     secret.last_used_at = datetime.now(UTC)
     return value
+
+
+async def store_secret(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    name: str,
+    value: str,
+    *,
+    kind: str = "oauth",
+    description: str = "",
+) -> Secret:
+    """Create or replace a secret. Server-side only (used for OAuth tokens)."""
+    secret = (
+        await session.execute(
+            select(Secret).where(Secret.owner_id == owner_id, Secret.name == name)
+        )
+    ).scalar_one_or_none()
+    if secret is None:
+        secret = Secret(owner_id=owner_id, name=name, kind=kind, description=description,
+                        ciphertext=encrypt(value))  # fmt: skip
+        session.add(secret)
+    else:
+        secret.ciphertext = encrypt(value)
+        secret.kind = kind
+        if description:
+            secret.description = description
+    await session.flush()
+    return secret
+
+
+async def delete_secret(session: AsyncSession, owner_id: uuid.UUID, name: str) -> bool:
+    secret = (
+        await session.execute(
+            select(Secret).where(Secret.owner_id == owner_id, Secret.name == name)
+        )
+    ).scalar_one_or_none()
+    if secret is None:
+        return False
+    await session.delete(secret)
+    return True

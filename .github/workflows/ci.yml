@@ -30,6 +30,8 @@ jobs:
       TRACEFORGE_DATABASE_URL: postgresql+asyncpg://traceforge:traceforge@localhost:5432/traceforge_test
     steps:
       - uses: actions/checkout@v4
+      - name: Media tools for the video pipeline tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
