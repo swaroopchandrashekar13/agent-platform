@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from cryptography.fernet import Fernet
 from opentelemetry import metrics, trace
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
@@ -31,7 +32,7 @@ from tests.test_phase4_workflows import (  # noqa: F401 - pytest fixtures
 GOOD = {
     "environment": "production",
     "jwt_secret": "x" * 48,
-    "secrets_key": "Y2FzZS10ZXN0LWtleS1ub3QtZm9yLXByb2R1Y3Rpb24=",
+    "secrets_key": Fernet.generate_key().decode(),
     "database_url": "postgresql+asyncpg://traceforge:Strong0Password@db:5432/traceforge",
     "cors_origins": ["https://traceforge.example.com"],
     "frontend_base_url": "https://traceforge.example.com",
