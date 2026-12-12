@@ -24,6 +24,11 @@ All backend settings are read from environment variables with the `TRACEFORGE_` 
 | `TRACEFORGE_OPENAI_COMPAT_BASE_URL` | unset | Base URL for that endpoint (for example a local vLLM or LM Studio server). |
 | `TRACEFORGE_MODEL_CATALOG_PATH` | unset | JSON file that adds or overrides catalog entries. See `MODEL_GATEWAY.md`. |
 | `TRACEFORGE_PROVIDER_TIMEOUT_SECONDS` | `120` | Timeout for each provider call. |
+| `TRACEFORGE_WORKER_ENABLED` | `true` | Run workflow workers inside the API process. Set `false` and run `python -m app.worker` to scale workers separately. |
+| `TRACEFORGE_WORKER_CONCURRENCY` | `2` | Workflow runs one worker processes at the same time. |
+| `TRACEFORGE_WORKER_LEASE_SECONDS` | `120` | How long a claimed run stays locked to a worker without a heartbeat. After that another worker recovers it. |
+| `TRACEFORGE_WORKER_POLL_SECONDS` | `1` | How often an idle worker checks the queue. |
+| `TRACEFORGE_STEP_RETRY_BACKOFF_SECONDS` | `2` | First retry delay for a failed step; doubles on each retry. |
 | `TRACEFORGE_TEST_DATABASE_URL` | `.../traceforge_test` | Used by the test suite only. Tests drop and recreate the schema in this database. |
 
 Frontend (Vite):

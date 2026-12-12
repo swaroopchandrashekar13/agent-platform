@@ -1,9 +1,27 @@
 # TraceForge AI
 
-A platform for running a team of AI agents with hard cost controls. This is **Phase 1**: the
-foundation, with one working agent.
+A platform for running a team of AI agents with hard cost controls. Phase 1 built the
+foundation with one working agent; **Phase 2** adds multi-agent orchestration.
 
-## What works in Phase 1
+## What Phase 2 adds
+
+- **Workflows**: a validated graph of steps, each run by one agent. Independent steps run in
+  parallel, a step can wait for several others, and a step can run only if an earlier output
+  matches a condition. Workflows are compiled to LangGraph graphs.
+- **Orchestrator**: give it an objective in plain language and it plans a workflow from your
+  active agents (with a model through the gateway, or a transparent rule-based planner when no
+  model can plan), saves it and queues a run. It verifies each step's output, sends failed
+  checks back to the agent as feedback, retries failed steps and joins the final output.
+- **Task queue and workers** on PostgreSQL (`SKIP LOCKED` with leases), no broker needed.
+- **Persistent state and recovery**: LangGraph checkpoints in PostgreSQL plus stored step
+  results. If a worker dies, another one resumes the run and completed steps are not repeated.
+- **Agent-to-agent messages**: each finished step hands its output to the steps that need it.
+- **Execution log** per run, per-run budgets enforced by the gateway, cancel and resume.
+- Dashboard: Workflows, workflow detail with a stage view, and a live run page (polling).
+
+See [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md).
+
+## What Phase 1 built
 
 - Sign up and sign in (JWT). The first account becomes admin.
 - Create, edit, clone, deactivate and delete agents, or add one from a template.
@@ -16,8 +34,8 @@ foundation, with one working agent.
 Without Ollama or any API key, runs are answered by an offline **demo provider**. Its output starts
 with `[DEMO OUTPUT ...]` and the dashboard marks it "Demo output, not from an AI model".
 
-Planned but not built yet (shown as "Coming next" in the sidebar): workflows and the orchestrator,
-live execution streaming, knowledge base and memory, approvals, tools. See
+Planned but not built yet (shown as "Coming next" in the sidebar): live execution streaming,
+knowledge base and memory, approvals, tools. See
 [docs/ASSESSMENT_AND_PLAN.md](docs/ASSESSMENT_AND_PLAN.md).
 
 ## Run it locally
@@ -68,6 +86,7 @@ API.
 
 - [Assessment and plan](docs/ASSESSMENT_AND_PLAN.md): architecture, schema, security, costs, roadmap
 - [Model gateway](docs/MODEL_GATEWAY.md): routing and cost controls
+- [Orchestration](docs/ORCHESTRATION.md): workflows, orchestrator, queue, recovery
 - [Environment variables](docs/ENVIRONMENT.md)
 
 ## Layout

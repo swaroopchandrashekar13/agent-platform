@@ -174,3 +174,18 @@ because most of those agents need tools to be useful.
 7. Tests: 34 backend (real Postgres) and 7 frontend. ✔
 8. Docs, docker-compose, CI. ✔
 9. Next: run against a real Ollama install and confirm the Research Brief output quality.
+
+## J. Phase 2 status (multi-agent orchestration)
+
+Built on top of Phase 1, details in [ORCHESTRATION.md](ORCHESTRATION.md):
+
+1. Workflow definitions (validated DAG), agent registry, workflow templates. ✔
+2. LangGraph engine with PostgreSQL checkpoints and stored step results for recovery. ✔
+3. Task queue on PostgreSQL with leases, in-process workers and `python -m app.worker`. ✔
+4. Orchestrator planner (model plan through the gateway, rule-based fallback). ✔
+5. Agent-to-agent hand-off and feedback messages, execution log, per-run budgets. ✔
+6. Dashboard: workflows, workflow detail, live run view (polling). ✔
+7. Tests: 57 backend (real PostgreSQL), 9 frontend, including recovery of an interrupted run. ✔
+
+New tables (migration `0002_workflows`): `workflows`, `workflow_runs`, `workflow_step_runs`,
+`agent_messages`, `workflow_events`; `executions` and `usage_records` gain `workflow_run_id`.
