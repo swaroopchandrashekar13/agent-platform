@@ -22,8 +22,23 @@ class Settings(BaseSettings):
     # Auth
     jwt_secret: SecretStr | None = None
     jwt_algorithm: str = "HS256"
-    access_token_minutes: int = 60
+    access_token_minutes: int = 15
+    # Refresh tokens live in an HttpOnly cookie and rotate on every use.
+    refresh_token_days: int = 14
+    # None means: Secure cookies everywhere except development and test.
+    cookie_secure: bool | None = None
     allow_registration: bool = True
+
+    # Security controls
+    rate_limit_enabled: bool = True
+    rate_limit_per_minute: int = 300  # per user (or per IP when not signed in)
+    auth_rate_limit_per_minute: int = 20  # login, register and refresh, per IP
+    login_failures_per_15_minutes: int = 10  # per email address
+    # Only trust X-Forwarded-For when a reverse proxy you control sets it.
+    trust_proxy_headers: bool = False
+    # Fernet key(s) for the secret vault, comma separated (newest first) to allow rotation.
+    # Generate one with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    secrets_key: SecretStr | None = None
 
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
 
@@ -45,6 +60,16 @@ class Settings(BaseSettings):
     model_catalog_path: str | None = None
 
     provider_timeout_seconds: float = 120.0
+    # A model that fails this many times in a row is skipped for the cool-down period.
+    circuit_breaker_failures: int = 3
+    circuit_breaker_cooldown_seconds: float = 60.0
+
+    # Tools
+    tool_http_timeout_seconds: float = 20.0
+    tool_http_max_bytes: int = 1_000_000
+
+    # Live monitoring (WebSocket): how often the server checks for new events.
+    live_poll_seconds: float = 1.0
 
     # Workflow workers (task queue on PostgreSQL). Workers run inside the API process by default;
     # set worker_enabled=false there and run `python -m app.worker` to scale them separately.
@@ -53,6 +78,12 @@ class Settings(BaseSettings):
     worker_lease_seconds: float = 120.0
     worker_poll_seconds: float = 1.0
     step_retry_backoff_seconds: float = 2.0
+
+    @property
+    def secure_cookies(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.environment == "production"
 
     def resolved_jwt_secret(self) -> str:
         if self.jwt_secret is not None:

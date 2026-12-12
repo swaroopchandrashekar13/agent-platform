@@ -36,11 +36,26 @@ class RunStatus(enum.StrEnum):
     succeeded = "succeeded"
     failed = "failed"
     paused_budget = "paused_budget"  # a spending limit stopped a step; resumable
+    awaiting_approval = "awaiting_approval"  # a step waits for the user's decision
+    paused = "paused"  # paused by the user; resumable
     cancelled = "cancelled"
 
 
 ACTIVE_RUN_STATUSES = (RunStatus.queued, RunStatus.running)
-RESUMABLE_RUN_STATUSES = (RunStatus.failed, RunStatus.paused_budget, RunStatus.cancelled)
+# Runs that are not finished: they still hold agents, approvals or budget.
+OPEN_RUN_STATUSES = (
+    RunStatus.queued,
+    RunStatus.running,
+    RunStatus.awaiting_approval,
+    RunStatus.paused,
+    RunStatus.paused_budget,
+)
+RESUMABLE_RUN_STATUSES = (
+    RunStatus.failed,
+    RunStatus.paused_budget,
+    RunStatus.paused,
+    RunStatus.cancelled,
+)
 
 
 class StepStatus(enum.StrEnum):
@@ -50,6 +65,7 @@ class StepStatus(enum.StrEnum):
     failed = "failed"
     skipped = "skipped"  # a dependency did not succeed, or its condition was false
     paused_budget = "paused_budget"
+    awaiting_approval = "awaiting_approval"  # output or tool call waits for the user's decision
     cancelled = "cancelled"
 
 
@@ -108,6 +124,8 @@ class WorkflowRun(UUIDPk, Timestamps, Base):
     # Bumped on a manual resume; the LangGraph thread id is "<run id>:<epoch>".
     graph_epoch: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Steps that have not started stay pending; running steps finish their current call.
+    pause_requested: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

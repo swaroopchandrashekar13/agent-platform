@@ -12,7 +12,18 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.agents.runtime import AgentRuntime
-from app.api.routes import agents, auth, executions, models, overview, workflows
+from app.api.routes import (
+    agents,
+    auth,
+    control,
+    costs,
+    executions,
+    live,
+    models,
+    overview,
+    security,
+    workflows,
+)
 from app.core.config import get_settings
 from app.core.db import dispose_engine, get_sessionmaker, init_engine
 from app.core.logging import configure_logging, get_logger
@@ -20,6 +31,10 @@ from app.gateway.gateway import ModelGateway
 from app.orchestrator.checkpoint import Checkpointer
 from app.orchestrator.engine import WorkflowEngine
 from app.orchestrator.worker import WorkflowWorker
+from app.security import middleware as security_middleware
+from app.security.ratelimit import RateLimiter
+from app.tools.gate import ToolGate
+from app.tools.registry import get_registry
 
 log = get_logger(__name__)
 
@@ -41,6 +56,7 @@ async def lifespan(app: FastAPI):
         app.state.runtime,
         saver,
         retry_backoff_seconds=settings.step_retry_backoff_seconds,
+        tool_gate=ToolGate(get_registry(), app.state.limiter),
     )
     app.state.workflow_engine = engine
     stop = asyncio.Event()
@@ -71,7 +87,8 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_json)
-    app = FastAPI(title="TraceForge AI", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="TraceForge AI", version="0.3.0", lifespan=lifespan)
+    app.state.limiter = RateLimiter()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -79,6 +96,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["Authorization", "Content-Type"],
     )
+    security_middleware.install(app)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -107,6 +125,10 @@ def create_app() -> FastAPI:
         models.router,
         overview.router,
         workflows.router,
+        control.router,
+        costs.router,
+        security.router,
+        live.router,
     ):
         app.include_router(r, prefix="/api")
     return app

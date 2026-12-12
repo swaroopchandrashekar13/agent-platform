@@ -13,6 +13,8 @@ os.environ["TRACEFORGE_ENVIRONMENT"] = "test"
 os.environ["TRACEFORGE_JWT_SECRET"] = "test-secret-not-for-production-0123456789"
 os.environ["TRACEFORGE_LOG_JSON"] = "false"
 os.environ["TRACEFORGE_LOG_LEVEL"] = "WARNING"
+# A fixed test-only Fernet key for the secret vault.
+os.environ["TRACEFORGE_SECRETS_KEY"] = "Y2FzZS10ZXN0LWtleS1ub3QtZm9yLXByb2R1Y3Rpb24="
 
 import json  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -72,7 +74,9 @@ async def clean_tables(engine, checkpoint_saver):
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE workflow_events, agent_messages, workflow_step_runs, workflow_runs, "
+                "TRUNCATE notifications, audit_logs, refresh_tokens, secrets, tool_calls, "
+                "approval_requests, user_settings, system_controls, "
+                "workflow_events, agent_messages, workflow_step_runs, workflow_runs, "
                 "workflows, usage_records, executions, agents, budget_policies, users, "
                 "checkpoints, checkpoint_blobs, checkpoint_writes CASCADE"
             )
@@ -171,6 +175,7 @@ async def client(sessionmaker, fake_ollama):
     gateway = build_gateway(sessionmaker, ollama=fake_ollama)
     app.state.gateway = gateway
     app.state.runtime = AgentRuntime(gateway)
+    app.state.limiter.reset()
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c

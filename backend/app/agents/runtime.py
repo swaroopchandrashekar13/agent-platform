@@ -15,6 +15,7 @@ from app.core.logging import get_logger
 from app.gateway.base import ChatMessage
 from app.gateway.gateway import GatewayError, GatewayRequest, ModelGateway
 from app.models import Agent, AgentStatus, BudgetPolicy, Execution, ExecutionStatus
+from app.security.injection import scan
 
 log = get_logger(__name__)
 
@@ -28,6 +29,9 @@ PLATFORM_POLICY = (
     "- You have no tools in this step and cannot take actions outside this reply.\n"
     "- Never fabricate facts, qualifications, citations or results.\n"
 )
+
+
+HALTED_PREFIX = "Stopped:"
 
 
 class AgentInactiveError(Exception):
@@ -79,7 +83,14 @@ class AgentRuntime:
             workflow_id=workflow_id,
             workflow_run_id=workflow_run_id,
             step_key=step_key,
+            security_flags=scan(input_text),
         )
+        if execution.security_flags:
+            log.warning(
+                "agent.injection_suspected",
+                agent_id=str(agent.id),
+                patterns=[f["pattern"] for f in execution.security_flags],
+            )
         session.add(execution)
         await session.commit()  # visible as running before the model call starts
 

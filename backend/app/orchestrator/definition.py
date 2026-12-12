@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import re
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.gateway.router import TASK_TYPES
 
 STEP_KEY = re.compile(r"^[a-z][a-z0-9_]{0,59}$")
+# Placeholders allowed in tool arguments: {objective} and {steps.<key>} (a dependency's output).
+PLACEHOLDER = re.compile(r"\{(objective|steps\.([a-z][a-z0-9_]{0,59}))\}")
 MAX_STEPS = 50
 
 
@@ -43,10 +45,41 @@ class StepCondition(BaseModel):
         return (self.output_not_contains or "").lower() not in text
 
 
+def placeholders(value: Any) -> set[str]:
+    """Step keys referenced by {steps.<key>} anywhere inside a tool-argument value."""
+    if isinstance(value, str):
+        return {m.group(2) for m in PLACEHOLDER.finditer(value) if m.group(2)}
+    if isinstance(value, dict):
+        return set().union(*(placeholders(v) for v in value.values())) if value else set()
+    if isinstance(value, list):
+        return set().union(*(placeholders(v) for v in value)) if value else set()
+    return set()
+
+
+def render_args(value: Any, objective: str, outputs: dict[str, str]) -> Any:
+    if isinstance(value, str):
+        return PLACEHOLDER.sub(
+            lambda m: objective if m.group(1) == "objective" else outputs.get(m.group(2), ""),
+            value,
+        )
+    if isinstance(value, dict):
+        return {k: render_args(v, objective, outputs) for k, v in value.items()}
+    if isinstance(value, list):
+        return [render_args(v, objective, outputs) for v in value]
+    return value
+
+
 class WorkflowStep(BaseModel):
     key: str = Field(description="Unique id inside the workflow, e.g. 'research'")
     title: str = Field(min_length=1, max_length=160)
+    # "agent": the agent answers with a model call. "tool": the step calls a registered tool
+    # on the agent's behalf (the agent must be assigned that tool).
+    kind: Literal["agent", "tool"] = "agent"
     agent_id: uuid.UUID
+    tool: str | None = Field(default=None, max_length=80)
+    tool_args: dict[str, Any] = Field(default_factory=dict)
+    # Pause the run after this step until the user approves, edits or asks for a revision.
+    requires_approval: bool = False
     instructions: str = Field(
         default="",
         max_length=8000,
@@ -78,6 +111,17 @@ class WorkflowStep(BaseModel):
             raise ValueError(f"task_type must be one of {', '.join(TASK_TYPES)}")
         return v
 
+    @model_validator(mode="after")
+    def _kind(self) -> WorkflowStep:
+        if self.kind == "tool":
+            if not self.tool:
+                raise ValueError(f"Step '{self.key}' is a tool step and needs a tool name")
+            if len(str(self.tool_args)) > 20_000:
+                raise ValueError(f"Step '{self.key}': tool_args are too large")
+        elif self.tool or self.tool_args:
+            raise ValueError(f"Step '{self.key}': only tool steps take tool and tool_args")
+        return self
+
 
 class WorkflowDefinition(BaseModel):
     version: Literal[1] = 1
@@ -100,6 +144,12 @@ class WorkflowDefinition(BaseModel):
                     raise ValueError(f"Step '{s.key}' depends on itself")
             if s.run_if is not None and s.run_if.step not in s.depends_on:
                 raise ValueError(f"Step '{s.key}': run_if.step must be one of its depends_on")
+            missing = placeholders(s.tool_args) - set(s.depends_on)
+            if missing:
+                raise ValueError(
+                    f"Step '{s.key}': tool_args use outputs of steps it doesn't depend on: "
+                    + ", ".join(sorted(missing))
+                )
         self.topological_order()  # raises on cycles
         if self.final_output != "join" and self.final_output not in known:
             raise ValueError("final_output must be 'join' or a step key")
@@ -132,3 +182,6 @@ class WorkflowDefinition(BaseModel):
 
     def agent_ids(self) -> set[uuid.UUID]:
         return {s.agent_id for s in self.steps}
+
+    def tool_names(self) -> set[str]:
+        return {s.tool for s in self.steps if s.kind == "tool" and s.tool}

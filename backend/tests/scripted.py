@@ -54,6 +54,7 @@ class ScriptedProvider(Provider):
         self.requests.append(request)
         self.active += 1
         self.max_active = max(self.max_active, self.active)
+        self.started.set()
         try:
             if self.delay:
                 await asyncio.sleep(self.delay)

@@ -15,6 +15,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.control.alerts import check_budget_alerts
 from app.gateway.registry import ModelSpec
 from app.models import Agent, BudgetPolicy, UsageRecord, UsageStatus, WorkflowRun
 
@@ -65,6 +66,7 @@ class BudgetGuard:
         self, sessionmaker: async_sessionmaker[AsyncSession], *, paid_globally_enabled: bool
     ):
         self._sessionmaker = sessionmaker
+        self.sessionmaker = sessionmaker
         self._paid_globally_enabled = paid_globally_enabled
 
     async def reserve(
@@ -211,6 +213,8 @@ class BudgetGuard:
             record.cost_usd = cost
             record.latency_ms = latency_ms
             record.error = error
+            if cost > 0:
+                await check_budget_alerts(session, record.user_id)
         return cost
 
     async def release(self, reservation: Reservation, *, latency_ms: int, error: str) -> None:

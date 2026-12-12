@@ -9,7 +9,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.gateway.router import TASK_TYPES
 from app.models import AgentStatus
 
-KNOWN_TOOLS: frozenset[str] = frozenset()  # tool registry arrives in Phase 2
+
+def _check_tools(v: list[str]) -> list[str]:
+    from app.tools.registry import get_registry
+
+    unknown = sorted(set(v) - get_registry().names())
+    if unknown:
+        raise ValueError(f"unknown tools: {unknown}")
+    return sorted(set(v))
 
 
 class AgentBase(BaseModel):
@@ -37,10 +44,7 @@ class AgentBase(BaseModel):
     @field_validator("tools")
     @classmethod
     def _tools(cls, v: list[str]) -> list[str]:
-        unknown = sorted(set(v) - KNOWN_TOOLS)
-        if unknown:
-            raise ValueError(f"unknown tools: {unknown}")
-        return v
+        return _check_tools(v)
 
 
 class AgentCreate(AgentBase):
@@ -55,6 +59,7 @@ class AgentUpdate(BaseModel):
     model: str | None = Field(default=None, max_length=200)
     task_type: str | None = None
     system_prompt: str | None = Field(default=None, min_length=1, max_length=20000)
+    tools: list[str] | None = Field(default=None, max_length=50)
     memory_enabled: bool | None = None
     max_iterations: int | None = Field(default=None, ge=1, le=50)
     budget_limit_usd: Decimal | None = Field(default=None, ge=0, le=Decimal("1000"))
@@ -67,6 +72,11 @@ class AgentUpdate(BaseModel):
         if v is not None and v not in TASK_TYPES:
             raise ValueError(f"task_type must be one of {sorted(TASK_TYPES)}")
         return v
+
+    @field_validator("tools")
+    @classmethod
+    def _tools(cls, v: list[str] | None) -> list[str] | None:
+        return None if v is None else _check_tools(v)
 
 
 class AgentOut(AgentBase):

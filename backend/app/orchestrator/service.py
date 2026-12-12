@@ -10,8 +10,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.service import get_or_install_template_agent
+from app.control.settings import load_controls
 from app.models import (
+    RESUMABLE_RUN_STATUSES,
     Agent,
+    ApprovalRequest,
+    ApprovalStatus,
     RunStatus,
     StepStatus,
     Workflow,
@@ -21,6 +25,7 @@ from app.models import (
 from app.orchestrator.definition import WorkflowDefinition
 from app.orchestrator.events import add_event
 from app.orchestrator.templates import WORKFLOW_TEMPLATES
+from app.tools.registry import get_registry
 
 
 class WorkflowError(Exception):
@@ -43,6 +48,29 @@ async def check_agents_owned(
     missing = ids - owned
     if missing:
         raise WorkflowError(f"Unknown agent id(s): {', '.join(sorted(map(str, missing)))}")
+    unknown_tools = definition.tool_names() - get_registry().names()
+    if unknown_tools:
+        raise WorkflowError(f"Unknown tool(s): {', '.join(sorted(unknown_tools))}")
+    await check_tool_assignments(session, definition)
+
+
+async def check_tool_assignments(session: AsyncSession, definition: WorkflowDefinition) -> None:
+    """Every tool step's agent must be assigned that tool (checked again at call time)."""
+    for step in definition.steps:
+        if step.kind != "tool":
+            continue
+        agent = await session.get(Agent, step.agent_id)
+        if agent is not None and step.tool not in agent.tools:
+            raise WorkflowError(
+                f"Step '{step.key}' uses the tool '{step.tool}', but agent '{agent.name}' is not "
+                "assigned it. Assign the tool to the agent first."
+            )
+
+
+async def ensure_not_halted(session: AsyncSession, user_id: uuid.UUID) -> None:
+    controls = await load_controls(session, user_id)
+    if controls.halted_reason:
+        raise WorkflowError(f"{controls.halted_reason} Resume agents first.", 409)
 
 
 async def install_workflow_template(
@@ -100,6 +128,7 @@ async def enqueue_run(
     priority: int = 0,
 ) -> WorkflowRun:
     definition = WorkflowDefinition.model_validate(workflow.definition)
+    await ensure_not_halted(session, workflow.owner_id)
     await check_agents_owned(session, workflow.owner_id, definition)
     run = WorkflowRun(
         user_id=workflow.owner_id,
@@ -126,16 +155,50 @@ async def enqueue_run(
     return run
 
 
+async def cancel_pending_approvals(session: AsyncSession, run_id: uuid.UUID, note: str) -> int:
+    approvals = (
+        await session.execute(
+            select(ApprovalRequest).where(
+                ApprovalRequest.run_id == run_id, ApprovalRequest.status == ApprovalStatus.pending
+            )
+        )
+    ).scalars()
+    count = 0
+    for approval in approvals:
+        approval.status = ApprovalStatus.cancelled
+        approval.response_note = note
+        approval.decided_at = datetime.now(UTC)
+        count += 1
+    return count
+
+
 async def cancel_run(session: AsyncSession, run: WorkflowRun) -> WorkflowRun:
-    if run.status == RunStatus.queued:
+    if run.status in (
+        RunStatus.queued,
+        RunStatus.awaiting_approval,
+        RunStatus.paused,
+        RunStatus.paused_budget,
+    ):
+        previous = run.status
         run.status = RunStatus.cancelled
         run.completed_at = datetime.now(UTC)
+        run.lease_expires_at = None
         for row in (
             await session.execute(select(WorkflowStepRun).where(WorkflowStepRun.run_id == run.id))
         ).scalars():
-            if row.status == StepStatus.pending:
+            if row.status in (
+                StepStatus.pending,
+                StepStatus.awaiting_approval,
+                StepStatus.paused_budget,
+            ):
                 row.status = StepStatus.cancelled
-        add_event(session, run.id, "run.cancelled", "Cancelled before it started.")
+        await cancel_pending_approvals(session, run.id, "The run was cancelled.")
+        add_event(
+            session,
+            run.id,
+            "run.cancelled",
+            "Cancelled before it started." if previous == RunStatus.queued else "Cancelled.",
+        )
     elif run.status == RunStatus.running:
         run.cancel_requested = True
         add_event(
@@ -150,12 +213,45 @@ async def cancel_run(session: AsyncSession, run: WorkflowRun) -> WorkflowRun:
     return run
 
 
+async def pause_run(session: AsyncSession, run: WorkflowRun) -> WorkflowRun:
+    if run.status == RunStatus.queued:
+        run.status = RunStatus.paused
+        add_event(session, run.id, "run.paused", "Paused before it started.")
+    elif run.status == RunStatus.running:
+        run.pause_requested = True
+        add_event(
+            session,
+            run.id,
+            "run.pause_requested",
+            "Pausing: running steps finish, steps that haven't started wait for resume.",
+            level="warning",
+        )
+    else:
+        raise WorkflowError(f"A {run.status} run can't be paused", 409)
+    return run
+
+
+def requeue(session: AsyncSession, run: WorkflowRun, message: str) -> None:
+    """Put a run back in the queue on a fresh graph thread; finished steps are reused."""
+    run.status = RunStatus.queued
+    run.graph_epoch += 1
+    run.claims = 0
+    run.cancel_requested = False
+    run.pause_requested = False
+    run.error = None
+    run.completed_at = None
+    run.worker_id = None
+    run.lease_expires_at = None
+    add_event(session, run.id, "run.requeued", message)
+
+
 async def resume_run(
     session: AsyncSession, run: WorkflowRun, *, budget_limit_usd: Decimal | None = None
 ) -> WorkflowRun:
     """Re-queue a failed, paused or cancelled run. Succeeded steps keep their output."""
-    if run.status not in (RunStatus.failed, RunStatus.paused_budget, RunStatus.cancelled):
+    if run.status not in RESUMABLE_RUN_STATUSES:
         raise WorkflowError(f"A {run.status} run can't be resumed", 409)
+    await ensure_not_halted(session, run.user_id)
     reset = 0
     for row in (
         await session.execute(select(WorkflowStepRun).where(WorkflowStepRun.run_id == run.id))
@@ -164,21 +260,15 @@ async def resume_run(
             row.status = StepStatus.pending
             row.error = None
             row.completed_at = None
+            row.verification = {
+                k: v for k, v in row.verification.items() if k not in ("rejected", "condition")
+            }
             reset += 1
     if budget_limit_usd is not None:
         run.budget_limit_usd = budget_limit_usd
-    run.status = RunStatus.queued
-    run.graph_epoch += 1
-    run.claims = 0
-    run.cancel_requested = False
-    run.error = None
-    run.completed_at = None
-    run.worker_id = None
-    run.lease_expires_at = None
-    add_event(
+    requeue(
         session,
-        run.id,
-        "run.requeued",
+        run,
         f"Resumed by the user: {reset} step(s) will run again; completed steps are kept.",
     )
     return run

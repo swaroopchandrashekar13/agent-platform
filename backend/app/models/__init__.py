@@ -1,12 +1,16 @@
 """ORM models. Import everything here so Alembic sees the full metadata."""
 
 from app.models.agent import Agent, AgentStatus
+from app.models.approval import ApprovalKind, ApprovalRequest, ApprovalStatus
 from app.models.budget import BudgetPolicy
+from app.models.control import Notification, SystemControl, UserSettings
 from app.models.execution import Execution, ExecutionStatus
+from app.models.security import AuditLog, RefreshToken, Secret, ToolCall
 from app.models.usage import UsageRecord, UsageStatus
 from app.models.user import User, UserRole
 from app.models.workflow import (
     ACTIVE_RUN_STATUSES,
+    OPEN_RUN_STATUSES,
     RESUMABLE_RUN_STATUSES,
     AgentMessage,
     RunStatus,
@@ -19,6 +23,17 @@ from app.models.workflow import (
 
 __all__ = [
     "ACTIVE_RUN_STATUSES",
+    "OPEN_RUN_STATUSES",
+    "ApprovalKind",
+    "ApprovalRequest",
+    "ApprovalStatus",
+    "AuditLog",
+    "Notification",
+    "RefreshToken",
+    "Secret",
+    "SystemControl",
+    "ToolCall",
+    "UserSettings",
     "RESUMABLE_RUN_STATUSES",
     "AgentMessage",
     "RunStatus",
