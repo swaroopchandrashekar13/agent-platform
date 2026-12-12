@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.agents.runtime import AgentInactiveError
+from app.agents.service import agent_from_template
 from app.agents.templates import TEMPLATES
 from app.api.deps import CurrentUser, GatewayDep, RuntimeDep, SessionDep
 from app.models import Agent, Execution
@@ -59,21 +60,7 @@ async def install_template(key: str, user: CurrentUser, session: SessionDep) -> 
     tpl = TEMPLATES.get(key)
     if tpl is None:
         raise HTTPException(status_code=404, detail="Template not found")
-    agent = Agent(
-        owner_id=user.id,
-        name=tpl.name,
-        role=tpl.role,
-        description=tpl.description,
-        department=tpl.department,
-        model=tpl.model,
-        task_type=tpl.task_type,
-        system_prompt=tpl.system_prompt,
-        tools=[],
-        max_iterations=tpl.max_iterations,
-        budget_limit_usd=tpl.budget_limit_usd,
-        approval_required=tpl.approval_required,
-        template_key=tpl.key,
-    )
+    agent = agent_from_template(user.id, key)
     session.add(agent)
     return await _save(session, agent)
 

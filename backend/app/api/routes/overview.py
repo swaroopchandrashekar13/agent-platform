@@ -7,7 +7,7 @@ from sqlalchemy import func, select, text
 
 from app.api.deps import CurrentUser, GatewayDep, SessionDep
 from app.gateway.budget import _period_starts, spend_since
-from app.models import Agent, AgentStatus, Execution, ExecutionStatus
+from app.models import Agent, AgentStatus, Execution, ExecutionStatus, RunStatus, WorkflowRun
 
 router = APIRouter(tags=["overview"])
 
@@ -31,12 +31,22 @@ async def overview(user: CurrentUser, session: SessionDep, gateway: GatewayDep) 
             )
         ).all()
     )
+    run_counts = dict(
+        (
+            await session.execute(
+                select(WorkflowRun.status, func.count(WorkflowRun.id))
+                .where(WorkflowRun.user_id == user.id)
+                .group_by(WorkflowRun.status)
+            )
+        ).all()
+    )
     day_start, month_start = _period_starts(datetime.now(UTC))
     health = await gateway.provider_health()
     return {
         "agents_total": agents_total,
         "agents_active": agents_active,
         "executions": {s.value: int(status_counts.get(s, 0)) for s in ExecutionStatus},
+        "workflow_runs": {s.value: int(run_counts.get(s.value, 0)) for s in RunStatus},
         "spend_today_usd": str(await spend_since(session, user.id, day_start)),
         "spend_month_usd": str(await spend_since(session, user.id, month_start)),
         "providers": health,
