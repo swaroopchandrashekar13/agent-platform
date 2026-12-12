@@ -19,6 +19,7 @@ from sqlalchemy import select
 
 from app.control.notifications import notify
 from app.control.settings import load_controls
+from app.core import telemetry
 from app.core.logging import get_logger
 from app.models import Agent, ApprovalKind, ApprovalRequest, ApprovalStatus, ToolCall
 from app.security.audit import audit, redact
@@ -55,6 +56,23 @@ class ToolGate:
         self.limiter = limiter or RateLimiter()
 
     async def call(self, ctx: ToolContext, tool_name: str, raw_args: dict) -> ToolOutcome:
+        with telemetry.span(
+            "tool.call",
+            **{
+                "traceforge.tool.name": tool_name,
+                "traceforge.agent.id": ctx.agent_id,
+                "traceforge.run.id": ctx.run_id,
+                "traceforge.step.key": ctx.step_key,
+            },
+        ) as current:
+            outcome = await self._call(ctx, tool_name, raw_args)
+            telemetry.set_attributes(current, **{"traceforge.tool.outcome": outcome.status})
+            if outcome.status in ("failed", "denied"):
+                telemetry.mark_error(current, outcome.status)
+            telemetry.record(telemetry.tool_calls, tool=tool_name, outcome=outcome.status)
+            return outcome
+
+    async def _call(self, ctx: ToolContext, tool_name: str, raw_args: dict) -> ToolOutcome:
         session = ctx.session
         agent = await session.get(Agent, ctx.agent_id) if ctx.agent_id else None
         record = ToolCall(

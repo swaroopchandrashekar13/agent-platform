@@ -206,7 +206,8 @@ class BudgetGuard:
         cost = spec.cost(prompt_tokens, completion_tokens)
         async with self._sessionmaker() as session, session.begin():
             record = await session.get(UsageRecord, reservation.usage_id)
-            assert record is not None
+            if record is None:
+                raise RuntimeError("record is missing")
             record.status = UsageStatus.settled
             record.prompt_tokens = prompt_tokens
             record.completion_tokens = completion_tokens
@@ -220,7 +221,8 @@ class BudgetGuard:
     async def release(self, reservation: Reservation, *, latency_ms: int, error: str) -> None:
         async with self._sessionmaker() as session, session.begin():
             record = await session.get(UsageRecord, reservation.usage_id)
-            assert record is not None
+            if record is None:
+                raise RuntimeError("record is missing")
             record.status = UsageStatus.failed
             record.cost_usd = Decimal("0")
             record.prompt_tokens = 0

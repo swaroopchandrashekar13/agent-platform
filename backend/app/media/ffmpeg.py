@@ -19,7 +19,7 @@ def ffmpeg_available() -> bool:
 @functools.lru_cache
 def _filters() -> str:
     try:
-        out = subprocess.run(
+        out = subprocess.run(  # noqa: S603 - fixed argument list, no shell
             [get_settings().ffmpeg_path, "-hide_banner", "-filters"],
             capture_output=True,
             text=True,

@@ -14,8 +14,8 @@ from app.models import YouTubeConnection
 from app.security.vault import SecretNotFound, VaultUnavailable, read_secret
 from app.youtube.client import YouTubeError, get_client
 
-TOKEN_SECRET = "youtube_refresh_token"
-API_KEY_SECRET = "youtube_api_key"
+TOKEN_SECRET = "youtube_refresh_token"  # noqa: S105 - vault entry name
+API_KEY_SECRET = "youtube_api_key"  # noqa: S105 - vault entry name
 STATE_TYPE = "youtube_oauth"
 
 

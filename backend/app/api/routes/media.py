@@ -58,7 +58,7 @@ from app.youtube.service import (
 log = get_logger(__name__)
 router = APIRouter(tags=["videos"])
 
-MEDIA_TOKEN_TYPE = "media"
+MEDIA_TOKEN_TYPE = "media"  # noqa: S105 - a JWT "typ" label, not a secret
 MEDIA_LINK_MINUTES = 60
 EDITABLE = (
     VideoStatus.draft,

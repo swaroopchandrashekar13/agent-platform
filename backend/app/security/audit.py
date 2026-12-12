@@ -38,7 +38,13 @@ def client_ip(request: Request | None) -> str | None:
     if get_settings().trust_proxy_headers:
         forwarded = request.headers.get("x-forwarded-for")
         if forwarded:
-            return forwarded.split(",")[0].strip()[:64]
+            # Each proxy appends the address it saw, so only the last `proxy_hops` entries were
+            # written by proxies we run. Anything further left came from the client and can be
+            # forged, so it is never used.
+            parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+            hops = max(1, get_settings().proxy_hops)
+            if len(parts) >= hops:
+                return parts[-hops][:64]
     return request.client.host if request.client else None
 
 

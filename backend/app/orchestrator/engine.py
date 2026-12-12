@@ -12,6 +12,7 @@ Recovery works at two levels:
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -24,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.runtime import HALTED_PREFIX, AgentInactiveError, AgentRuntime
 from app.control.notifications import notify
+from app.core import telemetry
 from app.gateway.base import ChatMessage
 from app.models import (
     Agent,
@@ -187,6 +189,15 @@ class WorkflowEngine:
 
     async def execute(self, run_id: uuid.UUID) -> str:
         """Run (or resume) a workflow run to completion. Returns the final run status."""
+        with telemetry.span("workflow.execute", **{"traceforge.run.id": run_id}) as current:
+            status = await self._execute(run_id)
+            telemetry.set_attributes(current, **{"traceforge.run.status": status})
+            if status == RunStatus.failed:
+                telemetry.mark_error(current, "workflow run failed")
+            telemetry.record(telemetry.workflow_runs, status=status)
+            return status
+
+    async def _execute(self, run_id: uuid.UUID) -> str:
         async with self.sessionmaker() as session:
             run = await session.get(WorkflowRun, run_id)
             if run is None:
@@ -216,7 +227,8 @@ class WorkflowEngine:
 
         async with self.sessionmaker() as session:
             run = await session.get(WorkflowRun, run_id)
-            assert run is not None
+            if run is None:
+                raise RuntimeError("run is missing")
             return run.status
 
     async def _prepare(
@@ -280,9 +292,32 @@ class WorkflowEngine:
 
     async def run_step(self, run_id: uuid.UUID, definition: WorkflowDefinition, key: str) -> str:
         step = definition.step(key)
+        started = time.perf_counter()
+        with telemetry.span(
+            "workflow.step",
+            **{
+                "traceforge.run.id": run_id,
+                "traceforge.step.key": key,
+                "traceforge.step.kind": step.kind,
+                "traceforge.tool.name": step.tool,
+            },
+        ) as current:
+            status = await self._run_step(run_id, definition, key)
+            telemetry.set_attributes(current, **{"traceforge.step.status": status})
+            if status == StepStatus.failed:
+                telemetry.mark_error(current, "step failed")
+            telemetry.record(telemetry.workflow_steps, status=status, kind=step.kind)
+            telemetry.step_duration.record(
+                int((time.perf_counter() - started) * 1000), {"kind": step.kind}
+            )
+            return status
+
+    async def _run_step(self, run_id: uuid.UUID, definition: WorkflowDefinition, key: str) -> str:
+        step = definition.step(key)
         async with self.sessionmaker() as session:
             run = await session.get(WorkflowRun, run_id)
-            assert run is not None
+            if run is None:
+                raise RuntimeError("run is missing")
             rows = {
                 r.step_key: r
                 for r in (
@@ -579,7 +614,8 @@ class WorkflowEngine:
         finish,
     ) -> str:
         run_id, key = run.id, step.key
-        assert step.tool is not None
+        if step.tool is None:
+            raise RuntimeError("step.tool is missing")
         outputs = {k: rows[k].output or "" for k in step.depends_on}
         args = render_args(step.tool_args, run.objective, outputs)
         ctx = ToolContext(session, run.user_id, agent.id, run_id, key)
@@ -748,7 +784,8 @@ class WorkflowEngine:
     async def finalize(self, run_id: uuid.UUID) -> None:
         async with self.sessionmaker() as session:
             run = await session.get(WorkflowRun, run_id)
-            assert run is not None
+            if run is None:
+                raise RuntimeError("run is missing")
             definition = WorkflowDefinition.model_validate(run.definition)
             rows = {
                 r.step_key: r
