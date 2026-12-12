@@ -241,3 +241,26 @@ run against the live services. Try one run of each workflow after deploying.
 New tables (migration `0004`): `candidate_profiles`, `knowledge_documents`, `job_applications`,
 `research_contacts`, `outbox_messages`.
 
+
+## M. Phase 5 status (YouTube pipeline)
+
+Built and tested:
+
+- Pipeline workflow with six new agents (content researcher, strategist, scriptwriter, script
+  reviewer, video producer, YouTube publisher) and eight new tools.
+- Local, free production: flite voice-over through ffmpeg, Pillow slides and thumbnails,
+  H.264/AAC render, SRT subtitles. Run for real in the tests and in a demo-mode smoke test
+  (a 37-second 1080p video with voice, thumbnail and subtitles in about 9 seconds).
+- YouTube OAuth connection, resumable upload, thumbnail, statistics and analytics, gated by
+  the deployment switch and a per-upload approval. Tested against a mock of Google's documented
+  responses only.
+
+Not done, and why:
+
+- No live call to YouTube or Google was made: that needs a Google Cloud OAuth client and a
+  channel, and uploading for real is out of scope until the owner approves it. The first live
+  connect and private upload after deployment will confirm the integration.
+- No paid voice, AI video or image generation: these need paid services. The voice step is a
+  provider switch (`engine`), so a paid engine can be added behind the budget guard later.
+- Captions are not uploaded to YouTube (the SRT is a download), and auto-publish is
+  deliberately not built.

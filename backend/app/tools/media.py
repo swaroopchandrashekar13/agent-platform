@@ -513,7 +513,7 @@ class YouTubeSearch(Tool):
         except SecretNotFound:
             return skip(
                 "no YouTube Data API key in your vault. Add one as the secret 'youtube_api_key' "
-                "(Security page) to include similar videos in research."
+                "(Settings page) to include similar videos in research."
             )
         except VaultUnavailable as exc:
             return skip(str(exc))

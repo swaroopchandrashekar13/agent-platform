@@ -30,6 +30,16 @@ All backend settings are read from environment variables with the `TRACEFORGE_` 
 | `TRACEFORGE_SMTP_PORT` | `587` | SMTP port. |
 | `TRACEFORGE_SMTP_STARTTLS` | `true` | Use STARTTLS. |
 | `TRACEFORGE_SMTP_FROM_ADDRESS` | unset | From address. The SMTP user name and password are the user's vault secrets `smtp_username` and `smtp_password`. |
+| `TRACEFORGE_MEDIA_ROOT` | `./data/media` | Where voice-overs, videos and thumbnails are stored (one folder per user). Put it on a persistent volume. |
+| `TRACEFORGE_FFMPEG_PATH` / `TRACEFORGE_FFPROBE_PATH` | `ffmpeg` / `ffprobe` | Media binaries. ffmpeg needs libflite (voice) and libx264. |
+| `TRACEFORGE_MEDIA_TIMEOUT_SECONDS` | `300` | Time limit for each ffmpeg command. |
+| `TRACEFORGE_MEDIA_MAX_VIDEO_SECONDS` | `900` | Longest video a script may produce. |
+| `TRACEFORGE_MEDIA_MAX_USER_BYTES` | `2000000000` | Media storage per user. |
+| `TRACEFORGE_YOUTUBE_CLIENT_ID` | unset | Google OAuth client for connecting YouTube channels. |
+| `TRACEFORGE_YOUTUBE_CLIENT_SECRET` | unset | Its secret. Server-side only. |
+| `TRACEFORGE_YOUTUBE_REDIRECT_URI` | `http://localhost:8000/api/youtube/callback` | Must match the OAuth client's redirect URI. |
+| `TRACEFORGE_YOUTUBE_PUBLISH_ENABLED` | `false` | Allow uploads at all. Each upload still needs the user's approval. |
+| `TRACEFORGE_FRONTEND_BASE_URL` | `http://localhost:5173` | Where the YouTube OAuth callback sends the browser back to. |
 | `TRACEFORGE_LIVE_POLL_SECONDS` | `1` | How often the live WebSocket feed checks for new events. |
 | `TRACEFORGE_ALLOW_REGISTRATION` | `true` | Allow self sign-up. The first user becomes admin. Turn off after creating your account. |
 | `TRACEFORGE_CORS_ORIGINS` | `["http://localhost:5173"]` | JSON list of allowed browser origins. |

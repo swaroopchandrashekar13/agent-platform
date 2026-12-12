@@ -2,9 +2,23 @@
 
 A platform for running a team of AI agents with hard cost controls. Phase 1 built the
 foundation with one working agent, Phase 2 added multi-agent orchestration, Phase 3 made the
-workforce observable and controlled, and **Phase 4** adds three complete workflows.
+workforce observable and controlled, Phase 4 added three complete workflows, and **Phase 5**
+adds a YouTube video pipeline.
 
-## What Phase 4 adds
+## What Phase 5 adds
+
+- **YouTube video pipeline**: researches a topic from your notes and similar videos, plans the
+  angle, writes a script, has it reviewed, and waits for your approval. It then narrates the
+  script with a free offline voice, renders a 1080p video with subtitles and makes a thumbnail.
+- **Videos page**: watch and download each video, edit its title, description, tags and
+  privacy, connect your YouTube channel, publish, and see its statistics.
+- **Publishing always needs approval**: uploads are off unless the deployment turns them on,
+  and even then each upload stops for your approval of the exact metadata. Videos default to
+  private.
+
+See [docs/YOUTUBE_PIPELINE.md](docs/YOUTUBE_PIPELINE.md).
+
+## What Phase 4 added
 
 - **Job search and application prep**: searches free job boards, scores postings against your
   profile, tailors your resume without inventing anything, runs an honesty check, writes a
@@ -132,6 +146,7 @@ API.
 - [Orchestration](docs/ORCHESTRATION.md): workflows, orchestrator, queue, recovery
 - [Control and security](docs/CONTROL_AND_SECURITY.md): live feed, costs, routing, approvals, stops, tools, sessions, secrets, audit
 - [Phase 4 workflows](docs/WORKFLOWS_PHASE_4.md): job, PhD and research workflows, tools, email
+- [YouTube pipeline](docs/YOUTUBE_PIPELINE.md): video production, publishing approval, statistics
 - [Environment variables](docs/ENVIRONMENT.md)
 
 ## Layout

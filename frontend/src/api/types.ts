@@ -606,3 +606,90 @@ export interface OutboxList {
   sending_enabled: boolean;
   sending_note: string;
 }
+
+export type VideoStatus =
+  | "draft"
+  | "scripted"
+  | "voiced"
+  | "rendered"
+  | "ready"
+  | "publish_requested"
+  | "published"
+  | "failed";
+
+export interface VideoStats {
+  captured_at: string;
+  views: number;
+  likes: number;
+  comments: number;
+  watch_minutes: number | null;
+  average_view_seconds: number | null;
+  subscribers_gained: number | null;
+  source: string;
+}
+
+export interface MediaAsset {
+  id: string;
+  kind: "voiceover" | "video" | "thumbnail" | "subtitles" | "scene_image";
+  mime_type: string;
+  size_bytes: number;
+  duration_seconds: number | null;
+  width: number | null;
+  height: number | null;
+  is_demo: boolean;
+  created_at: string;
+  url: string;
+}
+
+export interface VideoScene {
+  heading: string;
+  narration: string;
+  on_screen: string;
+  seconds: number;
+}
+
+export interface VideoSummary {
+  id: string;
+  topic: string;
+  title: string;
+  status: VideoStatus;
+  privacy: "private" | "unlisted" | "public";
+  is_demo: boolean;
+  duration_seconds: number | null;
+  youtube_video_id: string | null;
+  youtube_url: string | null;
+  thumbnail_url: string;
+  latest_stats: VideoStats | null;
+  run_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Video extends VideoSummary {
+  description: string;
+  tags: string[];
+  category_id: string;
+  made_for_kids: boolean;
+  script: string;
+  scenes: VideoScene[];
+  voice: string;
+  published_at: string | null;
+  error: string | null;
+  publish_run_id: string | null;
+  assets: MediaAsset[];
+  stats: VideoStats[];
+}
+
+export interface YouTubeStatus {
+  oauth_configured: boolean;
+  publishing_enabled: boolean;
+  publishing_note: string | null;
+  connected: boolean;
+  channel_id: string | null;
+  channel_title: string | null;
+  connected_at: string | null;
+  last_error: string | null;
+  api_key_saved: boolean;
+  voice_engines: Record<string, boolean>;
+  voices: Record<string, string>;
+}
