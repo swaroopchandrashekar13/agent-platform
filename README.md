@@ -1,9 +1,35 @@
 # TraceForge AI
 
 A platform for running a team of AI agents with hard cost controls. Phase 1 built the
-foundation with one working agent; **Phase 2** adds multi-agent orchestration.
+foundation with one working agent, Phase 2 added multi-agent orchestration, and **Phase 3**
+makes the workforce observable and controlled.
 
-## What Phase 2 adds
+## What Phase 3 adds
+
+- **Live execution monitoring** over a WebSocket: open runs, a streaming execution log, pause
+  and cancel from the Live page.
+- **Cost tracking**: spend by day, model, provider, agent and workflow, agent budget use,
+  model health (error rate, p50/p95 latency) and a month-end forecast. Budget alerts at 50, 80
+  and 100 percent of a limit, and a notification when a call is blocked.
+- **Model routing controls**: local models only, blocked providers or models, a preferred
+  model per task type, a preview of where a call would go, and a circuit breaker that skips a
+  failing model for a while.
+- **Approval engine**: steps can require review (approve, edit then approve, request changes,
+  reject), and tools that act outside TraceForge always wait for approval, with editable
+  arguments. Runs wait without holding a worker and continue without repeating finished work.
+- **Stop controls**: pause a run, stop all your agents at once, and an admin-only global halt.
+- **Security**: a central tool registry with per-agent tool assignment and call authorisation,
+  a web-fetch tool that blocks private addresses, an encrypted secret vault, 15-minute access
+  tokens kept in memory with rotating `HttpOnly` refresh cookies and reuse detection, sign-in
+  lockout, rate limits, security headers, a body-size limit, prompt-injection flagging and an
+  audit trail.
+- Dashboard: Live, Approvals, Costs and Settings pages, a notifications bell and a "Stop all
+  agents" button.
+
+Nothing in Phase 3 sends email, publishes or deploys anything, and paid model calls stay off
+unless you turn them on in two places. See [docs/CONTROL_AND_SECURITY.md](docs/CONTROL_AND_SECURITY.md).
+
+## What Phase 2 added
 
 - **Workflows**: a validated graph of steps, each run by one agent. Independent steps run in
   parallel, a step can wait for several others, and a step can run only if an earlier output
@@ -34,8 +60,8 @@ See [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md).
 Without Ollama or any API key, runs are answered by an offline **demo provider**. Its output starts
 with `[DEMO OUTPUT ...]` and the dashboard marks it "Demo output, not from an AI model".
 
-Planned but not built yet (shown as "Coming next" in the sidebar): live execution streaming,
-knowledge base and memory, approvals, tools. See
+Planned but not built yet (shown as "Coming next" in the sidebar): knowledge base and memory,
+the job and research workflows, and the YouTube pipeline. See
 [docs/ASSESSMENT_AND_PLAN.md](docs/ASSESSMENT_AND_PLAN.md).
 
 ## Run it locally
@@ -87,6 +113,7 @@ API.
 - [Assessment and plan](docs/ASSESSMENT_AND_PLAN.md): architecture, schema, security, costs, roadmap
 - [Model gateway](docs/MODEL_GATEWAY.md): routing and cost controls
 - [Orchestration](docs/ORCHESTRATION.md): workflows, orchestrator, queue, recovery
+- [Control and security](docs/CONTROL_AND_SECURITY.md): live feed, costs, routing, approvals, stops, tools, sessions, secrets, audit
 - [Environment variables](docs/ENVIRONMENT.md)
 
 ## Layout

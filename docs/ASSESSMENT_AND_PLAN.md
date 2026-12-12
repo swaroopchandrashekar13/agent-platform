@@ -189,3 +189,30 @@ Built on top of Phase 1, details in [ORCHESTRATION.md](ORCHESTRATION.md):
 
 New tables (migration `0002_workflows`): `workflows`, `workflow_runs`, `workflow_step_runs`,
 `agent_messages`, `workflow_events`; `executions` and `usage_records` gain `workflow_run_id`.
+
+## K. Phase 3 status (observability and control)
+
+Details in [CONTROL_AND_SECURITY.md](CONTROL_AND_SECURITY.md):
+
+1. Live execution monitoring over a WebSocket backed by the database. ✔
+2. Cost tracking by day, model, provider, agent and workflow; model health; month-end forecast;
+   budget alerts and blocked-call notifications. ✔
+3. Routing preferences (local only, blocked providers/models, preferred model per task type),
+   route preview and a per-model circuit breaker. ✔
+4. Approval engine for step outputs and side-effecting tool calls, with edits, revisions and
+   rejection; runs wait without holding a worker. ✔
+5. Pause/resume, stop all agents, admin global halt. ✔
+6. Tool registry with per-agent assignment and call authorisation, SSRF-safe web fetch. ✔
+7. Security: encrypted secret vault, rotating refresh cookies with reuse detection, sign-in
+   lockout, rate limiting, security headers, body-size limit, prompt-injection flagging, audit
+   trail. ✔
+8. Dashboard: Live, Approvals, Costs, Settings, notifications, Stop all. ✔
+9. Tests: 101 backend (real PostgreSQL), 17 frontend. ✔
+
+Not done in Phase 3: sandboxed code execution (no code-running tool exists yet), finer-grained
+RBAC than admin/member, OpenTelemetry (Phase 6). The rate limiter and circuit breaker are per
+process.
+
+New tables (migration `0003`): `approval_requests`, `notifications`, `user_settings`,
+`system_controls`, `audit_logs`, `refresh_tokens`, `secrets`, `tool_calls`; `workflow_runs` gains
+`pause_requested`, `executions` gains `security_flags`.

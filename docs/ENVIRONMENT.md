@@ -11,7 +11,20 @@ All backend settings are read from environment variables with the `TRACEFORGE_` 
 | `TRACEFORGE_DATABASE_URL` | `postgresql+asyncpg://traceforge:traceforge@localhost:5432/traceforge` | Async SQLAlchemy URL. |
 | `TRACEFORGE_JWT_SECRET` | unset | Signing secret for access tokens. Unset in development means a random secret per process, so tokens stop working on restart. **Required in production.** |
 | `TRACEFORGE_JWT_ALGORITHM` | `HS256` | JWT algorithm. |
-| `TRACEFORGE_ACCESS_TOKEN_MINUTES` | `60` | Token lifetime. |
+| `TRACEFORGE_ACCESS_TOKEN_MINUTES` | `15` | Access-token lifetime. The browser keeps it in memory and refreshes it. |
+| `TRACEFORGE_REFRESH_TOKEN_DAYS` | `14` | How long a sign-in lasts without use. Refresh tokens rotate on every use. |
+| `TRACEFORGE_COOKIE_SECURE` | unset | Force the `Secure` flag on the refresh cookie. Unset means on in production only. |
+| `TRACEFORGE_SECRETS_KEY` | unset | Fernet key(s) for the encrypted secret vault, comma-separated to rotate (first one encrypts). Generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Without it the secrets API is off. |
+| `TRACEFORGE_RATE_LIMIT_ENABLED` | `true` | Per-process API rate limiting. |
+| `TRACEFORGE_RATE_LIMIT_PER_MINUTE` | `300` | Requests per minute per user (or IP before sign-in). |
+| `TRACEFORGE_AUTH_RATE_LIMIT_PER_MINUTE` | `20` | Sign-in, registration and refresh requests per minute per IP. |
+| `TRACEFORGE_LOGIN_FAILURES_PER_15_MINUTES` | `10` | Failed sign-ins for one email before it is locked for 15 minutes. |
+| `TRACEFORGE_TRUST_PROXY_HEADERS` | `false` | Take the client IP from `X-Forwarded-For`. Turn on only behind a proxy you control. |
+| `TRACEFORGE_CIRCUIT_BREAKER_FAILURES` | `3` | Consecutive provider errors before a model is skipped. |
+| `TRACEFORGE_CIRCUIT_BREAKER_COOLDOWN_SECONDS` | `60` | How long a failing model is skipped. |
+| `TRACEFORGE_TOOL_HTTP_TIMEOUT_SECONDS` | `20` | Timeout for tools that fetch web pages. |
+| `TRACEFORGE_TOOL_HTTP_MAX_BYTES` | `1000000` | Largest response a fetch tool reads. |
+| `TRACEFORGE_LIVE_POLL_SECONDS` | `1` | How often the live WebSocket feed checks for new events. |
 | `TRACEFORGE_ALLOW_REGISTRATION` | `true` | Allow self sign-up. The first user becomes admin. Turn off after creating your account. |
 | `TRACEFORGE_CORS_ORIGINS` | `["http://localhost:5173"]` | JSON list of allowed browser origins. |
 | `TRACEFORGE_PAID_CALLS_ENABLED` | `false` | Deployment-wide switch for paid models. Paid calls also need the user's own budget switch. |
