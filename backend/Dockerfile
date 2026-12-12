@@ -12,13 +12,19 @@ COPY requirements.lock ./
 RUN pip install --require-hashes --no-deps -r requirements.lock
 COPY pyproject.toml ./
 COPY app ./app
-RUN pip install --no-deps .
+RUN pip install --no-deps . \
+    && pip uninstall -y pip
 
 FROM python:3.13-slim AS runtime
 # ffmpeg (with its built-in flite voice) and DejaVu fonts are needed by the video pipeline.
+# Debian security fixes released after the base image was built are applied too.
+# pip is removed: nothing installs packages at run time, and its bundled copies of
+# urllib3, msgpack and setuptools would otherwise ship in the image.
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip \
     && useradd --system --uid 10001 --create-home --home-dir /home/app app \
     && mkdir -p /data/media && chown -R app:app /data
 ENV PATH=/opt/venv/bin:$PATH \

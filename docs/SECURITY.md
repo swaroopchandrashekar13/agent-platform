@@ -37,7 +37,9 @@ scanning, sessions, the vault and the audit trail) are described in detail in
 - **No web application firewall or DDoS protection** is included. Use your host's or a CDN's
   if the site is public.
 - Docker images were not built in the development environment, so the Trivy scan has only run
-  where CI runs it.
+  where CI runs it. The runtime image applies Debian security updates at build time and drops
+  pip. `trivy-secret.yaml` allows one false positive: example text in the Anthropic SDK's
+  docstrings that looks like a cloud key.
 
 ## Checklist before going live
 

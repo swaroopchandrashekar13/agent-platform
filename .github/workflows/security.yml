@@ -45,6 +45,9 @@ jobs:
       - name: Build the backend image
         run: docker build -t traceforge-backend:scan backend
       - name: Scan for known vulnerabilities
+        env:
+          # Allows docstrings in the Anthropic SDK that look like a key but are not one.
+          TRIVY_SECRET_CONFIG: trivy-secret.yaml
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: traceforge-backend:scan
