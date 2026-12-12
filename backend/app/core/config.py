@@ -46,6 +46,14 @@ class Settings(BaseSettings):
 
     provider_timeout_seconds: float = 120.0
 
+    # Workflow workers (task queue on PostgreSQL). Workers run inside the API process by default;
+    # set worker_enabled=false there and run `python -m app.worker` to scale them separately.
+    worker_enabled: bool = True
+    worker_concurrency: int = 2
+    worker_lease_seconds: float = 120.0
+    worker_poll_seconds: float = 1.0
+    step_retry_backoff_seconds: float = 2.0
+
     def resolved_jwt_secret(self) -> str:
         if self.jwt_secret is not None:
             return self.jwt_secret.get_secret_value()

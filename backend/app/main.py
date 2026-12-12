@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -11,11 +12,14 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.agents.runtime import AgentRuntime
-from app.api.routes import agents, auth, executions, models, overview
+from app.api.routes import agents, auth, executions, models, overview, workflows
 from app.core.config import get_settings
 from app.core.db import dispose_engine, get_sessionmaker, init_engine
 from app.core.logging import configure_logging, get_logger
 from app.gateway.gateway import ModelGateway
+from app.orchestrator.checkpoint import Checkpointer
+from app.orchestrator.engine import WorkflowEngine
+from app.orchestrator.worker import WorkflowWorker
 
 log = get_logger(__name__)
 
@@ -30,12 +34,37 @@ async def lifespan(app: FastAPI):
     gateway = ModelGateway.from_settings(settings, get_sessionmaker())
     app.state.gateway = gateway
     app.state.runtime = AgentRuntime(gateway)
+    checkpointer = Checkpointer(settings.database_url)
+    saver = await checkpointer.open()
+    engine = WorkflowEngine(
+        get_sessionmaker(),
+        app.state.runtime,
+        saver,
+        retry_backoff_seconds=settings.step_retry_backoff_seconds,
+    )
+    app.state.workflow_engine = engine
+    stop = asyncio.Event()
+    worker_task = None
+    if settings.worker_enabled:
+        worker = WorkflowWorker(
+            get_sessionmaker(),
+            engine,
+            lease_seconds=settings.worker_lease_seconds,
+            poll_seconds=settings.worker_poll_seconds,
+            concurrency=settings.worker_concurrency,
+        )
+        worker_task = asyncio.create_task(worker.run_forever(stop))
     log.info(
         "app.started",
         environment=settings.environment,
         paid_calls_enabled=settings.paid_calls_enabled,
+        worker_enabled=settings.worker_enabled,
     )
     yield
+    stop.set()
+    if worker_task is not None:
+        await worker_task
+    await checkpointer.close()
     await dispose_engine()
 
 
@@ -71,7 +100,14 @@ def create_app() -> FastAPI:
         )
         return response
 
-    for r in (auth.router, agents.router, executions.router, models.router, overview.router):
+    for r in (
+        auth.router,
+        agents.router,
+        executions.router,
+        models.router,
+        overview.router,
+        workflows.router,
+    ):
         app.include_router(r, prefix="/api")
     return app
 
