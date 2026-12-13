@@ -88,7 +88,8 @@ jobs:
             && docker run --rm --entrypoint ffmpeg traceforge-backend:ci -hide_banner -filters | grep -q flite
       - name: Deployment files
         run: |
-          shellcheck deploy/*.sh
+          shellcheck deploy/*.sh deploy/aws/*.sh
           cp deploy/.env.production.example deploy/.env.production
           sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci/' deploy/.env.production
           docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.production --profile observability config -q
+          docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.small.yml --env-file deploy/.env.production config -q

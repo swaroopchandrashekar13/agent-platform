@@ -169,6 +169,7 @@ API.
 - [Phase 4 workflows](docs/WORKFLOWS_PHASE_4.md): job, PhD and research workflows, tools, email
 - [YouTube pipeline](docs/YOUTUBE_PIPELINE.md): video production, publishing approval, statistics
 - [Deployment](docs/DEPLOYMENT.md): production stack, deploy and rollback, releases
+- [Deploy on AWS (free plan)](docs/DEPLOY_AWS.md): one t3.micro, HTTPS for portal.swaroopchand.in
 - [Operations](docs/OPERATIONS.md): health checks, logs, traces and metrics, alerts, backups, runbooks, load test
 - [Security](docs/SECURITY.md): threat model, controls, known limits, go-live checklist
 - [Environment variables](docs/ENVIRONMENT.md)
