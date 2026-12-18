@@ -79,8 +79,13 @@ async def install_workflow_template(
     tpl = WORKFLOW_TEMPLATES.get(key)
     if tpl is None:
         raise WorkflowError("Workflow template not found", 404)
+    needed: dict[str, set[str]] = {}
+    for s in tpl.steps:
+        if s.kind == "tool" and s.tool:
+            needed.setdefault(s.agent_template, set()).add(s.tool)
     agents = {
-        k: await get_or_install_template_agent(session, user_id, k) for k in tpl.agent_templates
+        k: await get_or_install_template_agent(session, user_id, k, needed.get(k, set()))
+        for k in tpl.agent_templates
     }
     definition = WorkflowDefinition.model_validate(
         {
@@ -95,7 +100,13 @@ async def install_workflow_template(
                     "required_sections": list(s.required_sections),
                     "max_retries": s.max_retries,
                     "run_if": s.run_if,
+                    "requires_approval": s.requires_approval,
                 }
+                | (
+                    {"kind": "tool", "tool": s.tool, "tool_args": s.tool_args or {}}
+                    if s.kind == "tool"
+                    else {}
+                )
                 for s in tpl.steps
             ],
         }

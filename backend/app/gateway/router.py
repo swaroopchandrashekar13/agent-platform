@@ -20,13 +20,14 @@ TASK_TIER: dict[str, str] = {
     "research": "medium",
     "reasoning": "large",
     "code": "medium",
+    "writing": "medium",  # resumes, letters, emails: a capable general model
 }
 TASK_TYPES = tuple(TASK_TIER)
 
 
 def route(catalog: ModelCatalog, task_type: str, *, include_demo: bool) -> list[ModelSpec]:
     want = TIER_RANK[TASK_TIER.get(task_type, "small")]
-    strength = {"research": "reasoning"}.get(task_type, task_type)
+    strength = {"research": "reasoning", "writing": "general"}.get(task_type, task_type)
 
     def score(spec: ModelSpec) -> tuple:
         # 0 = specialist for this task, 1 = general-purpose, 2 = neither.

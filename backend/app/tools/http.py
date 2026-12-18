@@ -13,7 +13,7 @@ import httpx
 from app.tools.base import ToolError
 
 MAX_REDIRECTS = 3
-USER_AGENT = "TraceForgeAI/0.3 (+research tool; respects robots and rate limits)"
+USER_AGENT = "TraceForgeAI/0.4 (+research tool; respects robots and rate limits)"
 
 
 def _is_public(ip: str) -> bool:

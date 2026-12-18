@@ -109,6 +109,7 @@ async def list_workflow_templates(_: CurrentUser) -> list[WorkflowTemplateOut]:
             example_objective=t.example_objective,
         )
         for t in WORKFLOW_TEMPLATES.values()
+        if not t.extra.get("hidden")
     ]
 
 

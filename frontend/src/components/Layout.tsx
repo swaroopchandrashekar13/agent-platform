@@ -3,9 +3,12 @@ import clsx from "clsx";
 import {
   Activity,
   Bell,
+  BookOpen,
   Bot,
+  Briefcase,
   CheckSquare,
   Coins,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   Octagon,
@@ -13,6 +16,9 @@ import {
   Radio,
   Receipt,
   Settings,
+  Tv,
+  UserRound,
+  Video,
   Workflow,
 } from "lucide-react";
 import { useState } from "react";
@@ -28,13 +34,17 @@ const nav = [
   { to: "/agents", label: "Agents", icon: Bot },
   { to: "/workflows", label: "Workflows", icon: Workflow },
   { to: "/executions", label: "Executions", icon: Activity },
+  { to: "/applications", label: "Applications", icon: Briefcase },
+  { to: "/outreach", label: "Research outreach", icon: GraduationCap },
+  { to: "/videos", label: "Videos", icon: Video },
+  { to: "/channels", label: "YouTube channels", icon: Tv },
+  { to: "/knowledge", label: "Knowledge base", icon: BookOpen },
+  { to: "/profile", label: "Profile", icon: UserRound },
   { to: "/costs", label: "Costs", icon: Receipt },
   { to: "/models", label: "Models & Budget", icon: Coins },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
-// Shown so the roadmap is visible; not built yet and not clickable.
-const upcoming = ["Knowledge base", "Job & research workflows", "YouTube pipeline"];
 
 function Notifications({ unread }: { unread: number }) {
   const qc = useQueryClient();
@@ -157,12 +167,6 @@ export function Layout() {
             </Button>
           )}
         </div>
-        <div className="mt-8 px-2 text-xs uppercase tracking-wide text-zinc-600">Coming next</div>
-        <ul className="mt-2 space-y-1 px-2 text-sm text-zinc-600">
-          {upcoming.map((u) => (
-            <li key={u}>{u}</li>
-          ))}
-        </ul>
         <div className="mt-auto border-t border-zinc-800 pt-4 text-sm">
           <div className="truncate px-2 text-zinc-300">{user?.email}</div>
           <div className="px-2 text-xs text-zinc-500">{user?.role}</div>

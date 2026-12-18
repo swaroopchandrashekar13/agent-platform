@@ -216,3 +216,82 @@ process.
 New tables (migration `0003`): `approval_requests`, `notifications`, `user_settings`,
 `system_controls`, `audit_logs`, `refresh_tokens`, `secrets`, `tool_calls`; `workflow_runs` gains
 `pause_requested`, `executions` gains `security_flags`.
+
+## L. Phase 4 status (workflows)
+
+Details in [WORKFLOWS_PHASE_4.md](WORKFLOWS_PHASE_4.md):
+
+1. Job search and application preparation: job boards, fit scoring, resume tailoring with an
+   honesty review, cover letter, application tracker. ✔
+2. PhD research and professor discovery: OpenAlex papers and researchers, arXiv preprints,
+   matching, claim review, outreach drafts. ✔
+3. AI research assistant: knowledge base, papers, preprints, cited analysis, fact check, saved
+   report. ✔
+4. Profile, knowledge base (PostgreSQL full-text search), application tracker, research
+   contacts and outbox, with API and pages. ✔
+5. Email: drafts only by default; `email.send` is external, approval-gated and off unless the
+   deployment enables SMTP. ✔
+6. Tests: 123 backend (real PostgreSQL, external APIs mocked), 19 frontend. ✔
+
+Not done in Phase 4: job boards that need accounts and semantic (embedding) search. The public
+APIs (Remotive, Arbeitnow, OpenAlex, arXiv) are mocked in tests from their documented response
+formats; the build environment's network blocks those hosts, so the tools have not yet been
+run against the live services. Try one run of each workflow after deploying.
+
+New tables (migration `0004`): `candidate_profiles`, `knowledge_documents`, `job_applications`,
+`research_contacts`, `outbox_messages`.
+
+
+## M. Phase 5 status (YouTube pipeline)
+
+Built and tested:
+
+- Pipeline workflow with six new agents (content researcher, strategist, scriptwriter, script
+  reviewer, video producer, YouTube publisher) and eight new tools.
+- Local, free production: flite voice-over through ffmpeg, Pillow slides and thumbnails,
+  H.264/AAC render, SRT subtitles. Run for real in the tests and in a demo-mode smoke test
+  (a 37-second 1080p video with voice, thumbnail and subtitles in about 9 seconds).
+- YouTube OAuth connection, resumable upload, thumbnail, statistics and analytics, gated by
+  the deployment switch and a per-upload approval. Tested against a mock of Google's documented
+  responses only.
+
+Not done, and why:
+
+- No live call to YouTube or Google was made: that needs a Google Cloud OAuth client and a
+  channel, and uploading for real is out of scope until the owner approves it. The first live
+  connect and private upload after deployment will confirm the integration.
+- No paid voice, AI video or image generation: these need paid services. The voice step is a
+  provider switch (`engine`), so a paid engine can be added behind the budget guard later.
+- Captions are not uploaded to YouTube (the SRT is a download), and auto-publish is
+  deliberately not built.
+
+
+## N. Phase 6 status (production readiness)
+
+Built and tested:
+
+- OpenTelemetry tracing and metrics for HTTP, SQL, outgoing HTTP, workflow runs and steps,
+  model calls and tool calls, exported over OTLP. Tested with an in-memory SDK (spans nest
+  correctly; no prompt, objective, note, query-string token or API key reaches any span) and
+  run against a local OTLP receiver.
+- Liveness and readiness endpoints, a preflight command, and a production settings guard that
+  stops startup on unsafe values.
+- Security: bandit lint rules, request-id hardening, proxy-aware client addresses, hardened
+  containers, dependency audits (pip-audit and npm audit both clean), secret and image scanning
+  in CI, hashed lock file, Dependabot.
+- Deployment: production images, Compose stack with Caddy, deploy script with preflight and
+  rollback, backup and restore, release workflow with provenance and SBOM, approval-gated
+  deploy job (off by default). Compose, Caddy and nginx configs validated, scripts pass
+  shellcheck.
+- Performance: load test script; provider health caching made the overview page 7× faster and
+  raised throughput from 154 to 226 requests a second on one process.
+
+Not done, and why:
+
+- Nothing deployed, no server, registry or cloud resource created: that needs the owner's
+  accounts and incurs cost.
+- Docker images not built locally (no Docker daemon in the build environment); CI builds them.
+- Alert rules and the collector/Jaeger/Prometheus stack were not run; metric names in the alert
+  rules need checking once real data arrives.
+- Shared rate limiting for several API replicas, object storage for media, and Kubernetes
+  manifests are left for when the deployment needs them.

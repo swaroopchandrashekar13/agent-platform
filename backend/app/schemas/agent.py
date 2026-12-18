@@ -99,3 +99,4 @@ class TemplateOut(BaseModel):
     department: str
     description: str
     task_type: str
+    tools: list[str] = []

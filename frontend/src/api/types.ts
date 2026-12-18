@@ -486,3 +486,320 @@ export interface LiveCounts {
   pending_approvals: number;
   unread_notifications: number;
 }
+
+// ---------- Phase 4 workspace ----------
+
+export interface JobPreferences {
+  target_roles: string[];
+  locations: string[];
+  remote_only: boolean;
+  notes: string;
+}
+
+export interface Profile {
+  full_name: string;
+  headline: string;
+  summary: string;
+  skills: string[];
+  experience: string;
+  education: string;
+  publications: string;
+  resume_text: string;
+  research_interests: string[];
+  job_preferences: JobPreferences;
+  updated_at?: string | null;
+  complete_for?: Record<string, boolean>;
+}
+
+export interface KnowledgeSummary {
+  id: string;
+  title: string;
+  source_kind: string;
+  tags: string[];
+  is_demo: boolean;
+  created_at: string;
+  snippet: string;
+  rank: number | null;
+}
+
+export interface KnowledgeDocument {
+  id: string;
+  title: string;
+  source_kind: string;
+  source_url: string | null;
+  content: string;
+  tags: string[];
+  run_id: string | null;
+  is_demo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ApplicationStatus =
+  | "found"
+  | "shortlisted"
+  | "prepared"
+  | "applied"
+  | "interview"
+  | "offer"
+  | "rejected"
+  | "withdrawn";
+
+export interface JobApplication {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  url: string | null;
+  source: string;
+  status: ApplicationStatus;
+  fit_score: number | null;
+  fit_notes: string;
+  resume_draft: string;
+  cover_letter_draft: string;
+  notes: string;
+  is_demo: boolean;
+  run_id: string | null;
+  applied_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ContactStatus = "found" | "shortlisted" | "contacted" | "replied" | "declined" | "not_a_fit";
+
+export interface ResearchContact {
+  id: string;
+  name: string;
+  institution: string;
+  openalex_id: string | null;
+  profile_url: string | null;
+  topics: string[];
+  evidence: string;
+  fit_score: number | null;
+  status: ContactStatus;
+  notes: string;
+  is_demo: boolean;
+  run_id: string | null;
+  created_at: string;
+}
+
+export interface OutboxMessage {
+  id: string;
+  purpose: string;
+  to_address: string;
+  to_name: string;
+  subject: string;
+  body: string;
+  status: "draft" | "queued" | "sent" | "failed" | "discarded";
+  is_demo: boolean;
+  contact_id: string | null;
+  application_id: string | null;
+  run_id: string | null;
+  sent_at: string | null;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OutboxList {
+  items: OutboxMessage[];
+  sending_enabled: boolean;
+  sending_note: string;
+}
+
+export type VideoStatus =
+  | "draft"
+  | "scripted"
+  | "voiced"
+  | "rendered"
+  | "ready"
+  | "publish_requested"
+  | "published"
+  | "failed";
+
+export interface VideoStats {
+  captured_at: string;
+  views: number;
+  likes: number;
+  comments: number;
+  watch_minutes: number | null;
+  average_view_seconds: number | null;
+  subscribers_gained: number | null;
+  source: string;
+}
+
+export interface MediaAsset {
+  id: string;
+  kind: "voiceover" | "video" | "thumbnail" | "subtitles" | "scene_image";
+  mime_type: string;
+  size_bytes: number;
+  duration_seconds: number | null;
+  width: number | null;
+  height: number | null;
+  is_demo: boolean;
+  created_at: string;
+  url: string;
+}
+
+export interface VideoScene {
+  heading: string;
+  narration: string;
+  on_screen: string;
+  seconds: number;
+}
+
+export interface VideoSummary {
+  id: string;
+  topic: string;
+  title: string;
+  status: VideoStatus;
+  privacy: "private" | "unlisted" | "public";
+  is_demo: boolean;
+  duration_seconds: number | null;
+  youtube_video_id: string | null;
+  youtube_url: string | null;
+  thumbnail_url: string;
+  latest_stats: VideoStats | null;
+  run_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Video extends VideoSummary {
+  description: string;
+  tags: string[];
+  category_id: string;
+  made_for_kids: boolean;
+  script: string;
+  scenes: VideoScene[];
+  voice: string;
+  published_at: string | null;
+  error: string | null;
+  publish_run_id: string | null;
+  assets: MediaAsset[];
+  stats: VideoStats[];
+}
+
+export interface YouTubeStatus {
+  oauth_configured: boolean;
+  publishing_enabled: boolean;
+  publishing_note: string | null;
+  connected: boolean;
+  channel_id: string | null;
+  channel_title: string | null;
+  connected_at: string | null;
+  last_error: string | null;
+  api_key_saved: boolean;
+  voice_engines: Record<string, boolean>;
+  voices: Record<string, string>;
+}
+
+// ---- The YouTube studio's four-channel dashboard (sent by the studio on the owner's laptop)
+
+export interface StudioLinkOut {
+  kind: "Video" | "Short";
+  id: string;
+  privacy: "public" | "unlisted" | "private";
+  watch: string;
+  studio: string;
+}
+
+export type StudioState = "in_production" | "upload" | "review" | "failed" | "out" | "idle" | "queued";
+
+export interface StudioCounts {
+  in_production: number;
+  upload: number;
+  review: number;
+  failed: number;
+  out: number;
+  idle: number;
+  queued: number;
+  on_youtube: number;
+  public: number;
+}
+
+export interface StudioChannel {
+  slug: string;
+  name: string;
+  handle: string;
+  made_in: string;
+  external: boolean;
+  colour: [string, string];
+  per_week: number;
+  paused: boolean;
+  reason: string | null;
+  next_due: string | null;
+  offline: boolean;
+  counts: StudioCounts;
+  stages: { key: string; name: string; count: number }[];
+  synced: { source: "api" | "feed"; fetched_at: string | null; error: string | null } | null;
+}
+
+export interface StudioVideo {
+  key: string;
+  channel: string;
+  title: string;
+  state: StudioState;
+  state_name: string;
+  where: string;
+  stage: string | null;
+  stage_name: string;
+  stage_index: number;
+  made_in: string | null;
+  external: boolean;
+  ticked: boolean;
+  found_on_youtube: boolean;
+  uploaded_at: string | null;
+  started_at: string | null;
+  note: string | null;
+  error: string | null;
+  attempts: number;
+  links: StudioLinkOut[];
+  suggest: StudioLinkOut[];
+  meta: { title: string; description: string; tags: string } | null;
+}
+
+export interface StudioDashboard {
+  on: boolean;
+  creator_os: "online" | "offline";
+  looking: boolean;
+  by_hand: boolean;
+  stages: { key: string; name: string }[];
+  states: { key: StudioState; name: string }[];
+  total: StudioCounts;
+  channels: StudioChannel[];
+  videos: StudioVideo[];
+  problem: string | null;
+}
+
+export interface StudioTick {
+  id: string;
+  action: "mark" | "undo";
+  key: string;
+  channel: string;
+  title: string;
+  video_id: string | null;
+  short_id: string | null;
+  privacy: string;
+  status: "pending" | "applied" | "failed" | "cancelled";
+  error: string | null;
+  requested_at: string;
+  done_at: string | null;
+}
+
+export interface StudioStatus {
+  connected: boolean;
+  key_hint: string | null;
+  last_sync_at: string | null;
+  snapshot_at: string | null;
+  stale: boolean;
+  stale_after_minutes: number;
+  dashboard: StudioDashboard | null;
+  ticks: StudioTick[];
+}
+
+export interface StudioKey {
+  key: string;
+  key_hint: string;
+  portal_url: string;
+}
