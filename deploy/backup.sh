@@ -4,7 +4,14 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-COMPOSE=(docker compose -f docker-compose.prod.yml --env-file .env.production)
+# shellcheck source=/dev/null
+source ./compose.sh
+# Use the images of the version that is running now, so nothing is built or pulled here
+# (deploy.sh calls backup.sh after it has chosen the new version).
+if [[ -f .last-good-version ]]; then
+  TRACEFORGE_VERSION=$(<.last-good-version)
+  export TRACEFORGE_VERSION
+fi
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 DEST=backups/$STAMP
 KEEP=${KEEP_BACKUPS:-14}

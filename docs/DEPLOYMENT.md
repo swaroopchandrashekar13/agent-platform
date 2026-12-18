@@ -35,6 +35,9 @@ published. Every step below is yours to run.
 
 ## Server requirements
 
+> On a small free-tier server (1 GB of memory), follow [DEPLOY_AWS.md](DEPLOY_AWS.md) instead:
+> it uses `TRACEFORGE_SERVER_SIZE=small` and adds swap, and was written for an AWS t3.micro.
+
 - A Linux server with Docker Engine and the Compose plugin. 2 vCPUs and 4 GB RAM is enough to
   start; the video pipeline is the heaviest part (ffmpeg rendering).
 - A domain name with an A/AAAA record pointing at the server, and ports 80 and 443 open.

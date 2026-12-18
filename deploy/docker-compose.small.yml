@@ -1,0 +1,43 @@
+# Settings for a small server with 1 to 2 GB of memory, such as an AWS t3.micro.
+# deploy.sh, backup.sh and restore.sh add this file on top of docker-compose.prod.yml when
+# deploy/.env.production has TRACEFORGE_SERVER_SIZE=small. See docs/DEPLOY_AWS.md.
+#
+# What changes compared with the default production stack:
+# - the workflow worker runs inside the API process (one Python process instead of three);
+# - workflow steps run one at a time, so a video render never runs beside another;
+# - PostgreSQL uses less memory and fewer connections.
+# Measured on the real app: the API with its worker peaks around 210 MB under load, PostgreSQL
+# around 100 to 150 MB with these settings. Keep 2 GB of swap on the server as a safety margin
+# (deploy/aws/setup-server.sh adds it).
+
+services:
+  db:
+    command:
+      - postgres
+      - -c
+      - max_connections=40
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+
+  api:
+    environment:
+      TRACEFORGE_WORKER_ENABLED: "true"
+      TRACEFORGE_WORKER_CONCURRENCY: "1"
+      TRACEFORGE_DB_POOL_SIZE: "5"
+      TRACEFORGE_DB_MAX_OVERFLOW: "5"
+
+  migrate:
+    environment:
+      TRACEFORGE_DB_POOL_SIZE: "2"
+      TRACEFORGE_DB_MAX_OVERFLOW: "0"
+
+  # The API runs the worker itself, so no separate worker containers.
+  worker:
+    deploy:
+      replicas: 0

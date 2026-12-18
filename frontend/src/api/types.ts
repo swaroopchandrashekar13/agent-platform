@@ -693,3 +693,113 @@ export interface YouTubeStatus {
   voice_engines: Record<string, boolean>;
   voices: Record<string, string>;
 }
+
+// ---- The YouTube studio's four-channel dashboard (sent by the studio on the owner's laptop)
+
+export interface StudioLinkOut {
+  kind: "Video" | "Short";
+  id: string;
+  privacy: "public" | "unlisted" | "private";
+  watch: string;
+  studio: string;
+}
+
+export type StudioState = "in_production" | "upload" | "review" | "failed" | "out" | "idle" | "queued";
+
+export interface StudioCounts {
+  in_production: number;
+  upload: number;
+  review: number;
+  failed: number;
+  out: number;
+  idle: number;
+  queued: number;
+  on_youtube: number;
+  public: number;
+}
+
+export interface StudioChannel {
+  slug: string;
+  name: string;
+  handle: string;
+  made_in: string;
+  external: boolean;
+  colour: [string, string];
+  per_week: number;
+  paused: boolean;
+  reason: string | null;
+  next_due: string | null;
+  offline: boolean;
+  counts: StudioCounts;
+  stages: { key: string; name: string; count: number }[];
+  synced: { source: "api" | "feed"; fetched_at: string | null; error: string | null } | null;
+}
+
+export interface StudioVideo {
+  key: string;
+  channel: string;
+  title: string;
+  state: StudioState;
+  state_name: string;
+  where: string;
+  stage: string | null;
+  stage_name: string;
+  stage_index: number;
+  made_in: string | null;
+  external: boolean;
+  ticked: boolean;
+  found_on_youtube: boolean;
+  uploaded_at: string | null;
+  started_at: string | null;
+  note: string | null;
+  error: string | null;
+  attempts: number;
+  links: StudioLinkOut[];
+  suggest: StudioLinkOut[];
+  meta: { title: string; description: string; tags: string } | null;
+}
+
+export interface StudioDashboard {
+  on: boolean;
+  creator_os: "online" | "offline";
+  looking: boolean;
+  by_hand: boolean;
+  stages: { key: string; name: string }[];
+  states: { key: StudioState; name: string }[];
+  total: StudioCounts;
+  channels: StudioChannel[];
+  videos: StudioVideo[];
+  problem: string | null;
+}
+
+export interface StudioTick {
+  id: string;
+  action: "mark" | "undo";
+  key: string;
+  channel: string;
+  title: string;
+  video_id: string | null;
+  short_id: string | null;
+  privacy: string;
+  status: "pending" | "applied" | "failed" | "cancelled";
+  error: string | null;
+  requested_at: string;
+  done_at: string | null;
+}
+
+export interface StudioStatus {
+  connected: boolean;
+  key_hint: string | null;
+  last_sync_at: string | null;
+  snapshot_at: string | null;
+  stale: boolean;
+  stale_after_minutes: number;
+  dashboard: StudioDashboard | null;
+  ticks: StudioTick[];
+}
+
+export interface StudioKey {
+  key: string;
+  key_hint: string;
+  portal_url: string;
+}

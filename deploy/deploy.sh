@@ -12,7 +12,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ENV_FILE=.env.production
 STATE_FILE=.last-good-version
-COMPOSE=(docker compose -f docker-compose.prod.yml --env-file "$ENV_FILE")
 
 usage() { echo "usage: $0 <version> [--build] [--skip-backup]" >&2; exit 2; }
 
@@ -29,6 +28,8 @@ for arg in "$@"; do
 done
 [[ $VERSION =~ ^[A-Za-z0-9._-]+$ ]] || { echo "invalid version: $VERSION" >&2; exit 2; }
 [[ -f $ENV_FILE ]] || { echo "missing deploy/$ENV_FILE (copy .env.production.example)" >&2; exit 1; }
+# shellcheck source=/dev/null
+source ./compose.sh
 
 log() { printf '[deploy %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 
