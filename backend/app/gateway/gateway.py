@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.control.notifications import notify
 from app.control.settings import Controls, RoutingPrefs, load_controls
+from app.core import telemetry
 from app.core.config import Settings
 from app.core.logging import get_logger
 from app.gateway.base import (
@@ -131,12 +133,18 @@ class ModelGateway:
         guard: BudgetGuard,
         demo_enabled: bool,
         breaker: CircuitBreaker | None = None,
+        health_cache_seconds: float = 0.0,
     ) -> None:
         self.catalog = catalog
         self.providers = providers
         self.guard = guard
         self.demo_enabled = demo_enabled
         self.breaker = breaker or CircuitBreaker()
+        # Provider health is shown on every dashboard load; checking each provider over the
+        # network every time is slow, so the answer is kept for a few seconds.
+        self.health_cache_seconds = health_cache_seconds
+        self._health: tuple[float, list[dict]] | None = None
+        self._health_lock = asyncio.Lock()
 
     @classmethod
     def from_settings(
@@ -171,6 +179,7 @@ class ModelGateway:
             breaker=CircuitBreaker(
                 settings.circuit_breaker_failures, settings.circuit_breaker_cooldown_seconds
             ),
+            health_cache_seconds=settings.provider_health_cache_seconds,
         )
 
     def candidates(
@@ -203,6 +212,55 @@ class ModelGateway:
             return await load_controls(session, user_id)
 
     async def complete(self, request: GatewayRequest) -> GatewayResult:
+        with telemetry.span(
+            "gateway.complete",
+            **{
+                "traceforge.task_type": request.task_type,
+                "traceforge.model.requested": request.model,
+                "traceforge.agent.id": request.agent_id,
+                "traceforge.run.id": request.workflow_run_id,
+                "traceforge.execution.id": request.execution_id,
+            },
+        ) as current:
+            try:
+                result = await self._complete_checked(request)
+            except GatewayError as exc:
+                _record_attempts(exc.attempts)
+                outcome = (
+                    "halted" if exc.halted else "budget_blocked" if exc.budget_blocked else "failed"
+                )
+                telemetry.set_attributes(
+                    current,
+                    **{"traceforge.outcome": outcome, "traceforge.attempts": len(exc.attempts)},
+                )
+                telemetry.mark_error(current, outcome)
+                raise
+            _record_attempts(result.attempts)
+            attrs = {"model": result.model, "provider": result.provider}
+            telemetry.record(
+                telemetry.model_tokens, result.prompt_tokens, direction="input", **attrs
+            )
+            telemetry.record(
+                telemetry.model_tokens, result.completion_tokens, direction="output", **attrs
+            )
+            telemetry.record(telemetry.model_cost, float(result.cost_usd), **attrs)
+            telemetry.model_latency.record(result.latency_ms, attrs)
+            telemetry.set_attributes(
+                current,
+                **{
+                    "gen_ai.response.model": result.model,
+                    "gen_ai.provider.name": result.provider,
+                    "gen_ai.usage.input_tokens": result.prompt_tokens,
+                    "gen_ai.usage.output_tokens": result.completion_tokens,
+                    "traceforge.cost_usd": float(result.cost_usd),
+                    "traceforge.demo": result.is_demo,
+                    "traceforge.attempts": len(result.attempts),
+                    "traceforge.outcome": "ok",
+                },
+            )
+            return result
+
+    async def _complete_checked(self, request: GatewayRequest) -> GatewayResult:
         controls = await self.controls(request.user_id)
         if controls.halted_reason:
             raise GatewayError(
@@ -352,4 +410,21 @@ class ModelGateway:
         )
 
     async def provider_health(self) -> list[dict]:
-        return [await p.health() for p in self.providers.values()]
+        if self.health_cache_seconds <= 0:
+            return await self._check_providers()
+        async with self._health_lock:
+            now = time.monotonic()
+            if self._health is None or now - self._health[0] > self.health_cache_seconds:
+                self._health = (now, await self._check_providers())
+            return self._health[1]
+
+    async def _check_providers(self) -> list[dict]:
+        # Checked side by side, so one slow provider does not add up with the others.
+        return list(await asyncio.gather(*(p.health() for p in self.providers.values())))
+
+
+def _record_attempts(attempts: list[Attempt]) -> None:
+    for a in attempts:
+        telemetry.record(
+            telemetry.model_calls, model=a.model, provider=a.provider, outcome=a.outcome
+        )

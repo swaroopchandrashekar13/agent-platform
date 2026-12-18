@@ -1,0 +1,32 @@
+# TLS (free certificates from Let's Encrypt) and routing. Caddy replaces any X-Forwarded-For
+# the client sends with the address it saw, which is what TRACEFORGE_PROXY_HOPS=1 expects.
+{$TRACEFORGE_DOMAIN} {
+	encode zstd gzip
+
+	# The API, its WebSocket live feed and media downloads.
+	handle /api/* {
+		reverse_proxy api:8000 {
+			health_uri /api/health/live
+			health_interval 10s
+		}
+	}
+
+	# The dashboard.
+	handle {
+		reverse_proxy frontend:8080
+	}
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		-Server
+	}
+
+	request_body {
+		max_size 2MB
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

@@ -360,7 +360,158 @@ AI_RESEARCH_ASSISTANT = WorkflowTemplate(
 )
 
 
+YOUTUBE_VIDEO_PIPELINE = WorkflowTemplate(
+    key="youtube-video-pipeline",
+    name="YouTube video pipeline",
+    description=(
+        "Researches a topic from your notes and similar videos, plans the angle, writes and "
+        "reviews a script for your approval, then narrates it, renders a 1080p slide video with "
+        "subtitles and makes a thumbnail. Everything stays in TraceForge until you publish."
+    ),
+    steps=(
+        TemplateStep(
+            key="brief",
+            title="Start the video project",
+            agent_template="video-producer",
+            kind="tool",
+            tool="video.create",
+            tool_args={"topic": "{objective}"},
+        ),
+        TemplateStep(
+            key="notes",
+            title="Search your knowledge base",
+            agent_template="content-researcher",
+            kind="tool",
+            tool="kb.search",
+            tool_args={"query": "{objective}", "limit": 6},
+        ),
+        TemplateStep(
+            key="similar",
+            title="Look at similar YouTube videos",
+            agent_template="content-researcher",
+            kind="tool",
+            tool="youtube.search",
+            tool_args={"query": "{objective}", "limit": 10, "soft_fail": True},
+        ),
+        TemplateStep(
+            key="plan",
+            title="Plan audience, angle and outline",
+            agent_template="content-strategist",
+            instructions="Plan the video for this topic.",
+            depends_on=("notes", "similar"),
+            required_sections=("## Angle", "## Outline"),
+        ),
+        TemplateStep(
+            key="draft",
+            title="Write the script",
+            agent_template="scriptwriter",
+            instructions="Write the script from the plan.",
+            depends_on=("plan",),
+        ),
+        TemplateStep(
+            key="review",
+            title="Review the script",
+            agent_template="script-reviewer",
+            instructions="Review the draft script against the plan and its facts.",
+            depends_on=("plan", "draft"),
+            required_sections=("VERDICT:",),
+        ),
+        TemplateStep(
+            key="script",
+            title="Final script for your approval",
+            agent_template="scriptwriter",
+            instructions=(
+                "Rewrite the draft applying every required fix from the review. Keep the same "
+                "format: Markdown scenes, then the one JSON block."
+            ),
+            depends_on=("draft", "review"),
+            requires_approval=True,
+        ),
+        TemplateStep(
+            key="save_script",
+            title="Split the script into scenes",
+            agent_template="video-producer",
+            kind="tool",
+            tool="video.save_script",
+            tool_args={"script": "{steps.script}"},
+            depends_on=("brief", "script"),
+        ),
+        TemplateStep(
+            key="voice",
+            title="Record the voice-over",
+            agent_template="video-producer",
+            kind="tool",
+            tool="media.voiceover",
+            tool_args={"engine": "flite", "voice": "slt"},
+            depends_on=("save_script",),
+        ),
+        TemplateStep(
+            key="render",
+            title="Render the video and subtitles",
+            agent_template="video-producer",
+            kind="tool",
+            tool="media.render",
+            tool_args={"burn_subtitles": False},
+            depends_on=("voice",),
+        ),
+        TemplateStep(
+            key="thumbnail",
+            title="Make the thumbnail",
+            agent_template="video-producer",
+            kind="tool",
+            tool="media.thumbnail",
+            tool_args={},
+            depends_on=("save_script",),
+        ),
+        TemplateStep(
+            key="package",
+            title="Package for publishing",
+            agent_template="video-producer",
+            kind="tool",
+            tool="video.summary",
+            tool_args={},
+            depends_on=("render", "thumbnail"),
+        ),
+    ),
+    final_output="package",
+    budget_limit_usd=Decimal("1.00"),
+    example_objective="How transformers read text, explained for curious beginners",
+)
+
+# Installed on demand by the Videos page's Publish button; one tool step that always waits for
+# approval. The run's tool arguments are filled in from the video when the run is queued.
+YOUTUBE_PUBLISH = WorkflowTemplate(
+    key="youtube-publish",
+    name="Publish a video to YouTube",
+    description=(
+        "Uploads one finished video to your channel. It always stops for your approval of the "
+        "exact title, description, tags and privacy first. Start it from the Videos page."
+    ),
+    steps=(
+        TemplateStep(
+            key="publish",
+            title="Upload to YouTube",
+            agent_template="youtube-publisher",
+            kind="tool",
+            tool="youtube.publish",
+            tool_args={},
+            max_retries=0,
+        ),
+    ),
+    final_output="publish",
+    budget_limit_usd=Decimal("0.05"),
+    extra={"hidden": True},
+)
+
+
 WORKFLOW_TEMPLATES: dict[str, WorkflowTemplate] = {
     t.key: t
-    for t in [RESEARCH_REPORT, JOB_APPLICATION_PREP, PHD_PROFESSOR_DISCOVERY, AI_RESEARCH_ASSISTANT]
+    for t in [
+        RESEARCH_REPORT,
+        JOB_APPLICATION_PREP,
+        PHD_PROFESSOR_DISCOVERY,
+        AI_RESEARCH_ASSISTANT,
+        YOUTUBE_VIDEO_PIPELINE,
+        YOUTUBE_PUBLISH,
+    ]
 }
