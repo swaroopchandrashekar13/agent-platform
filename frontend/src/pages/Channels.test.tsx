@@ -154,14 +154,45 @@ describe("ChannelsPage", () => {
     expect(screen.getByText(/PORTAL_URL=https:\/\/portal.swaroopchand.in/)).toBeInTheDocument();
   });
 
-  it("shows every channel and every video with its channel, state and links", async () => {
+  it("keeps the new key on screen when the page learns it's connected", async () => {
+    const studio = vi.spyOn(api, "studio").mockResolvedValueOnce({
+      connected: false,
+      key_hint: null,
+      last_sync_at: null,
+      snapshot_at: null,
+      stale: false,
+      stale_after_minutes: 15,
+      dashboard: null,
+      ticks: [],
+    });
+    studio.mockResolvedValue(connected({ last_sync_at: null, snapshot_at: null, dashboard: null }));
+    vi.spyOn(api, "makeStudioKey").mockResolvedValue({ key: "tfs_secret-key", key_hint: "-key", portal_url: "https://portal.swaroopchand.in" });
+    wrap();
+    await userEvent.click(await screen.findByRole("button", { name: "Make a sync key" }));
+    expect(await screen.findByText(/Waiting for your studio's first update/)).toBeInTheDocument();
+    expect(screen.getByText(/PORTAL_SYNC_KEY=tfs_secret-key/)).toBeInTheDocument();
+  });
+
+  it("leads with what's ready to upload and one card per channel", async () => {
     vi.spyOn(api, "studio").mockResolvedValue(connected());
     wrap();
-    const channels = await screen.findByRole("region", { name: "Channels" });
+    const upload = await screen.findByRole("region", { name: "1 video ready to upload" });
+    expect(within(upload).getByText("Dyson's 5,127 prototypes")).toBeInTheDocument();
+    expect(within(upload).getByRole("button", { name: "Mark as uploaded" })).toBeInTheDocument();
+    const channels = screen.getByRole("group", { name: "Channels" });
     for (const name of ["The Unseen Years", "Hard Light", "Fortune and Folly", "Fatal Flaws"]) {
       expect(within(channels).getByText(name)).toBeInTheDocument();
     }
-    const list = screen.getByRole("region", { name: "Every video" });
+    // The full list waits behind a tap, so the first look stays short.
+    expect(screen.queryByText("Infosys: the offer")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /All videos/ })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows every video with its channel, state and links when the list is opened", async () => {
+    vi.spyOn(api, "studio").mockResolvedValue(connected());
+    wrap();
+    await userEvent.click(await screen.findByRole("button", { name: /All videos/ }));
+    const list = screen.getByRole("region", { name: /All videos/ });
     expect(within(list).getByText("Infosys: the offer")).toBeInTheDocument();
     expect(within(list).getByText("Mars Climate Orbiter")).toBeInTheDocument();
     const watch = within(list).getByRole("link", { name: "Watch on YouTube" });
@@ -169,20 +200,34 @@ describe("ChannelsPage", () => {
     expect(watch).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it("filters by channel when a channel card is picked", async () => {
+  it("opens one channel's videos when its card is picked", async () => {
     vi.spyOn(api, "studio").mockResolvedValue(connected());
     wrap();
     await userEvent.click(await screen.findByRole("button", { name: /^Fatal Flaws:/ }));
-    const list = screen.getByRole("region", { name: "Every video" });
+    const list = screen.getByRole("region", { name: /Fatal Flaws videos/ });
     expect(within(list).getByText("Mars Climate Orbiter")).toBeInTheDocument();
     expect(within(list).queryByText("Infosys: the offer")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Fatal Flaws:/ }));
+    expect(screen.queryByText("Mars Climate Orbiter")).not.toBeInTheDocument();
+  });
+
+  it("copies the title, description and tags to paste", async () => {
+    vi.spyOn(api, "studio").mockResolvedValue(connected());
+    const write = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
+    wrap();
+    await userEvent.click(await screen.findByRole("button", { name: "What to paste" }));
+    await userEvent.click(screen.getByRole("button", { name: "Copy description" }));
+    expect(write).toHaveBeenCalledWith("Sources: ...");
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
   it("sends Mark as uploaded with the pasted links", async () => {
     vi.spyOn(api, "studio").mockResolvedValue(connected());
     const mark = vi.spyOn(api, "markUploaded").mockResolvedValue({} as StudioTick);
     wrap();
-    const box = await screen.findByLabelText("Video link for Dyson's 5,127 prototypes");
+    await userEvent.click(await screen.findByRole("button", { name: "Mark as uploaded" }));
+    const box = screen.getByLabelText("Video link for Dyson's 5,127 prototypes");
     await userEvent.type(box, "https://youtu.be/abcdefghijk");
     await userEvent.selectOptions(screen.getByLabelText("Visibility for Dyson's 5,127 prototypes"), "unlisted");
     await userEvent.click(screen.getByRole("button", { name: "Mark as uploaded" }));
@@ -234,12 +279,34 @@ describe("ChannelsPage", () => {
     expect(screen.getByText("That video wasn't marked as uploaded.")).toBeInTheDocument();
   });
 
+  it("names what needs a look and opens those videos", async () => {
+    const d = connected().dashboard!;
+    const broken = { ...d, total: { ...d.total, failed: 1 }, videos: [...d.videos, video({ key: "q9", title: "Broken one", state: "failed", state_name: "Failed", error: "Render crashed" })] };
+    vi.spyOn(api, "studio").mockResolvedValue(connected({ dashboard: broken }));
+    wrap();
+    const look = await screen.findByRole("region", { name: "Needs a look" });
+    expect(look).toHaveTextContent("1 video failed and needs a look on your laptop.");
+    await userEvent.click(within(look).getByRole("button", { name: "Show them" }));
+    const list = screen.getByRole("region", { name: /All videos/ });
+    expect(within(list).getByText("Render crashed")).toBeInTheDocument();
+    expect(within(list).queryByText("Infosys: the offer")).not.toBeInTheDocument();
+  });
+
+  it("folds the studio connection away once it works", async () => {
+    vi.spyOn(api, "studio").mockResolvedValue(connected());
+    wrap();
+    const conn = await screen.findByRole("region", { name: "Studio connection" });
+    expect(conn).toHaveTextContent(/key ending in Ab3x/);
+    expect(within(conn).getByRole("button", { name: "Disconnect" })).not.toBeVisible();
+  });
+
   it("asks before undoing a tick", async () => {
     vi.spyOn(api, "studio").mockResolvedValue(connected());
     const undo = vi.spyOn(api, "undoUploaded").mockResolvedValue({} as StudioTick);
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     wrap();
-    await userEvent.click(await screen.findByRole("button", { name: "It isn't uploaded after all" }));
+    await userEvent.click(await screen.findByRole("button", { name: /All videos/ }));
+    await userEvent.click(screen.getByRole("button", { name: "It isn't uploaded after all" }));
     expect(confirm).toHaveBeenCalled();
     expect(undo).toHaveBeenCalledWith("q3");
   });
