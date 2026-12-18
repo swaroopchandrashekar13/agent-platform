@@ -57,5 +57,7 @@ class Execution(UUIDPk, Timestamps, Base):
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), default=Decimal("0"), nullable=False)
     gateway_trace: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    # Prompt-injection heuristics that matched the input (flagged, never silently dropped).
+    security_flags: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

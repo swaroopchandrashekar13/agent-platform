@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RotateCcw, Square } from "lucide-react";
+import { Pause, RotateCcw, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
@@ -7,8 +7,10 @@ import type { RunEvent } from "../api/types";
 import { StepGraph } from "../components/StepGraph";
 import { Badge, Button, Card, ErrorNote, PageHeader, StatusBadge, usd, when } from "../components/ui";
 
-const ACTIVE = new Set(["queued", "running"]);
-const RESUMABLE = new Set(["failed", "paused_budget", "cancelled"]);
+const ACTIVE = new Set(["queued", "running", "awaiting_approval", "paused"]);
+const CANCELLABLE = new Set(["queued", "running", "awaiting_approval", "paused", "paused_budget"]);
+const PAUSABLE = new Set(["queued", "running"]);
+const RESUMABLE = new Set(["failed", "paused_budget", "cancelled", "paused"]);
 
 /** Polls the run and appends new log events using the `after` cursor. */
 export function useRunEvents(runId: string, active: boolean) {
@@ -53,6 +55,7 @@ export function WorkflowRunPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["run", id] });
   const cancel = useMutation({ mutationFn: () => api.cancelRun(id), onSuccess: refresh });
   const resume = useMutation({ mutationFn: () => api.resumeRun(id), onSuccess: refresh });
+  const pause = useMutation({ mutationFn: () => api.pauseRun(id), onSuccess: refresh });
 
   if (run.isLoading) return <p className="text-sm text-zinc-500">Loading...</p>;
   if (run.error || !run.data) return <ErrorNote error={run.error} />;
@@ -67,7 +70,12 @@ export function WorkflowRunPage() {
         subtitle={r.objective}
         actions={
           <div className="flex gap-2">
-            {ACTIVE.has(r.status) && (
+            {PAUSABLE.has(r.status) && (
+              <Button variant="ghost" onClick={() => pause.mutate()} disabled={r.pause_requested}>
+                <Pause size={14} /> {r.pause_requested ? "Pausing..." : "Pause"}
+              </Button>
+            )}
+            {CANCELLABLE.has(r.status) && (
               <Button variant="danger" onClick={() => cancel.mutate()} disabled={r.cancel_requested}>
                 <Square size={14} /> {r.cancel_requested ? "Stopping..." : "Cancel"}
               </Button>
@@ -80,7 +88,16 @@ export function WorkflowRunPage() {
           </div>
         }
       />
-      <ErrorNote error={cancel.error || resume.error} />
+      <ErrorNote error={cancel.error || resume.error || pause.error} />
+      {r.status === "awaiting_approval" && (
+        <div className="mb-4 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
+          This run is waiting for your decision.{" "}
+          <Link to="/approvals" className="underline">
+            Review it on the Approvals page
+          </Link>
+          .
+        </div>
+      )}
       <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-zinc-400">
         <StatusBadge status={r.status} />
         {r.is_demo_output && <Badge tone="amber">contains demo output</Badge>}

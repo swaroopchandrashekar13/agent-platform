@@ -5,13 +5,14 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, GatewayDep, SessionDep
 from app.gateway.budget import get_or_create_policy
 from app.models import (
+    OPEN_RUN_STATUSES,
     AgentMessage,
     Execution,
     UsageRecord,
@@ -29,6 +30,7 @@ from app.orchestrator.service import (
     check_agents_owned,
     enqueue_run,
     install_workflow_template,
+    pause_run,
     resume_run,
 )
 from app.orchestrator.templates import WORKFLOW_TEMPLATES
@@ -50,6 +52,7 @@ from app.schemas.workflow import (
     WorkflowTemplateOut,
     WorkflowUpdate,
 )
+from app.security.audit import audit
 
 router = APIRouter(tags=["workflows"])
 
@@ -106,6 +109,7 @@ async def list_workflow_templates(_: CurrentUser) -> list[WorkflowTemplateOut]:
             example_objective=t.example_objective,
         )
         for t in WORKFLOW_TEMPLATES.values()
+        if not t.extra.get("hidden")
     ]
 
 
@@ -181,7 +185,7 @@ async def delete_workflow(workflow_id: uuid.UUID, user: CurrentUser, session: Se
         await session.execute(
             select(func.count(WorkflowRun.id)).where(
                 WorkflowRun.workflow_id == wf.id,
-                WorkflowRun.status.in_(["queued", "running"]),
+                WorkflowRun.status.in_(OPEN_RUN_STATUSES),
             )
         )
     ).scalar_one()
@@ -359,27 +363,52 @@ async def run_executions(
     return list((await session.execute(stmt)).scalars())
 
 
-@router.post("/workflow-runs/{run_id}/cancel", response_model=RunOut)
-async def cancel(run_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> WorkflowRun:
+async def _run_action(session, request, user, run_id, action: str, fn) -> WorkflowRun:
     run = await _owned_run(session, user, run_id)
     try:
-        await cancel_run(session, run)
+        await fn(run)
     except WorkflowError as exc:
         raise _http(exc) from None
+    audit(
+        session,
+        action=f"run.{action}",
+        user_id=user.id,
+        request=request,
+        target_type="workflow_run",
+        target_id=run.id,
+    )
     await session.commit()
     await session.refresh(run)
     return run
+
+
+@router.post("/workflow-runs/{run_id}/cancel", response_model=RunOut)
+async def cancel(
+    run_id: uuid.UUID, request: Request, user: CurrentUser, session: SessionDep
+) -> WorkflowRun:
+    return await _run_action(
+        session, request, user, run_id, "cancel", lambda r: cancel_run(session, r)
+    )
+
+
+@router.post("/workflow-runs/{run_id}/pause", response_model=RunOut)
+async def pause(
+    run_id: uuid.UUID, request: Request, user: CurrentUser, session: SessionDep
+) -> WorkflowRun:
+    return await _run_action(
+        session, request, user, run_id, "pause", lambda r: pause_run(session, r)
+    )
 
 
 @router.post("/workflow-runs/{run_id}/resume", response_model=RunOut)
 async def resume(
-    run_id: uuid.UUID, body: RunResume, user: CurrentUser, session: SessionDep
+    run_id: uuid.UUID, body: RunResume, request: Request, user: CurrentUser, session: SessionDep
 ) -> WorkflowRun:
-    run = await _owned_run(session, user, run_id)
-    try:
-        await resume_run(session, run, budget_limit_usd=body.budget_limit_usd)
-    except WorkflowError as exc:
-        raise _http(exc) from None
-    await session.commit()
-    await session.refresh(run)
-    return run
+    return await _run_action(
+        session,
+        request,
+        user,
+        run_id,
+        "resume",
+        lambda r: resume_run(session, r, budget_limit_usd=body.budget_limit_usd),
+    )

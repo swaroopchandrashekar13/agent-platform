@@ -92,6 +92,16 @@ const statusTone: Record<string, keyof typeof tones> = {
   queued: "zinc",
   cancelled: "zinc",
   skipped: "zinc",
+  awaiting_approval: "amber",
+  paused: "amber",
+  approved: "green",
+  rejected: "red",
+  revision_requested: "amber",
+  denied: "red",
+  ready: "green",
+  published: "green",
+  publish_requested: "amber",
+  rendered: "indigo",
 };
 
 export function StatusBadge({ status }: { status: string }) {

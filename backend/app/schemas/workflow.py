@@ -75,6 +75,7 @@ class RunOut(BaseModel):
     worker_id: str | None
     graph_epoch: int
     cancel_requested: bool
+    pause_requested: bool = False
     started_at: datetime | None
     completed_at: datetime | None
     created_at: datetime

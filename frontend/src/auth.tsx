@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, tokenStore } from "./api/client";
+import { api, refreshAccessToken, tokenStore } from "./api/client";
 import type { User } from "./api/types";
 
 interface AuthState {
@@ -14,9 +14,11 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(Boolean(tokenStore.get()));
+  const [loading, setLoading] = useState(true);
 
   const logout = useCallback(() => {
+    // Ends this sign-in on the server (revokes the refresh cookie) as well as locally.
+    api.logout().catch(() => undefined);
     tokenStore.clear();
     setUser(null);
   }, []);
@@ -24,13 +26,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onLogout = () => setUser(null);
     window.addEventListener("traceforge:logout", onLogout);
-    if (tokenStore.get()) {
-      api
-        .me()
-        .then(setUser)
-        .catch(() => tokenStore.clear())
-        .finally(() => setLoading(false));
-    }
+    // Restore the session from the HttpOnly refresh cookie, if there is one.
+    refreshAccessToken()
+      .then((ok) => (ok ? api.me().then(setUser) : undefined))
+      .catch(() => tokenStore.clear())
+      .finally(() => setLoading(false));
     return () => window.removeEventListener("traceforge:logout", onLogout);
   }, []);
 

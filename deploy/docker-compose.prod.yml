@@ -1,0 +1,128 @@
+# Production stack for a single server. Nothing here runs until you run deploy/deploy.sh (or
+# docker compose) yourself. See docs/DEPLOYMENT.md before using it.
+#
+#   cp deploy/.env.production.example deploy/.env.production   # then fill it in
+#   deploy/deploy.sh v0.6.0
+#
+# Images come from your registry (TRACEFORGE_REGISTRY) or are built locally with --build.
+
+x-backend: &backend
+  image: ${TRACEFORGE_REGISTRY:-traceforge}/traceforge-backend:${TRACEFORGE_VERSION:-latest}
+  build: ../backend
+  env_file: .env.production
+  environment: &backend-env
+    TRACEFORGE_ENVIRONMENT: production
+    TRACEFORGE_DATABASE_URL: postgresql+asyncpg://traceforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env.production}@db:5432/traceforge
+    TRACEFORGE_MEDIA_ROOT: /data/media
+    TRACEFORGE_TRUST_PROXY_HEADERS: "true"
+    TRACEFORGE_PROXY_HOPS: "1"
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  volumes:
+    - media:/data
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: traceforge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env.production}
+      POSTGRES_DB: traceforge
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traceforge"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+    # No published port: only the other containers can reach the database.
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      TRACEFORGE_WORKER_ENABLED: "false"   # workers run in their own containers
+      TRACEFORGE_OTEL_SERVICE_NAME: traceforge-api
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    healthcheck: { disable: true }
+    environment:
+      <<: *backend-env
+      TRACEFORGE_OTEL_SERVICE_NAME: traceforge-worker
+    deploy:
+      replicas: ${TRACEFORGE_WORKER_REPLICAS:-2}
+    stop_grace_period: 60s
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  frontend:
+    image: ${TRACEFORGE_REGISTRY:-traceforge}/traceforge-frontend:${TRACEFORGE_VERSION:-latest}
+    build: { context: ../frontend, target: prod }
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10-alpine
+    environment:
+      TRACEFORGE_DOMAIN: ${TRACEFORGE_DOMAIN:?set TRACEFORGE_DOMAIN in deploy/.env.production}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, frontend]
+    restart: unless-stopped
+
+  # ---- optional monitoring: docker compose --profile observability up -d ----
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.139.0
+    profiles: ["observability"]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: ["./observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro"]
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/jaeger:2.11.0
+    profiles: ["observability"]
+    ports: ["127.0.0.1:16686:16686"]   # trace viewer, reachable from the server only
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    profiles: ["observability"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:
+  prometheus:

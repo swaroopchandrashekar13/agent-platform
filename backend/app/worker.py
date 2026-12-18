@@ -13,6 +13,8 @@ from app.agents.runtime import AgentRuntime
 from app.core.config import get_settings
 from app.core.db import dispose_engine, get_sessionmaker, init_engine
 from app.core.logging import configure_logging
+from app.core.preflight import enforce_production_settings
+from app.core.telemetry import setup_telemetry
 from app.gateway.gateway import ModelGateway
 from app.orchestrator.checkpoint import Checkpointer
 from app.orchestrator.engine import WorkflowEngine
@@ -22,7 +24,9 @@ from app.orchestrator.worker import WorkflowWorker
 async def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_json)
-    init_engine(settings.database_url)
+    enforce_production_settings(settings)
+    db_engine = init_engine(settings.database_url)
+    setup_telemetry(settings, engine=db_engine)
     sessionmaker = get_sessionmaker()
     gateway = ModelGateway.from_settings(settings, sessionmaker)
     checkpointer = Checkpointer(settings.database_url)

@@ -15,6 +15,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.control.alerts import check_budget_alerts
 from app.gateway.registry import ModelSpec
 from app.models import Agent, BudgetPolicy, UsageRecord, UsageStatus, WorkflowRun
 
@@ -65,6 +66,7 @@ class BudgetGuard:
         self, sessionmaker: async_sessionmaker[AsyncSession], *, paid_globally_enabled: bool
     ):
         self._sessionmaker = sessionmaker
+        self.sessionmaker = sessionmaker
         self._paid_globally_enabled = paid_globally_enabled
 
     async def reserve(
@@ -204,19 +206,23 @@ class BudgetGuard:
         cost = spec.cost(prompt_tokens, completion_tokens)
         async with self._sessionmaker() as session, session.begin():
             record = await session.get(UsageRecord, reservation.usage_id)
-            assert record is not None
+            if record is None:
+                raise RuntimeError("record is missing")
             record.status = UsageStatus.settled
             record.prompt_tokens = prompt_tokens
             record.completion_tokens = completion_tokens
             record.cost_usd = cost
             record.latency_ms = latency_ms
             record.error = error
+            if cost > 0:
+                await check_budget_alerts(session, record.user_id)
         return cost
 
     async def release(self, reservation: Reservation, *, latency_ms: int, error: str) -> None:
         async with self._sessionmaker() as session, session.begin():
             record = await session.get(UsageRecord, reservation.usage_id)
-            assert record is not None
+            if record is None:
+                raise RuntimeError("record is missing")
             record.status = UsageStatus.failed
             record.cost_usd = Decimal("0")
             record.prompt_tokens = 0

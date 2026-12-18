@@ -1,0 +1,56 @@
+# Starting points for alerts. Metric names are the OpenTelemetry ones converted by the
+# collector's Prometheus exporter (dots become underscores, units become suffixes).
+# Route them to email or chat with Alertmanager; that part is up to you.
+groups:
+  - name: traceforge
+    rules:
+      - alert: TraceForgeWorkflowFailuresHigh
+        expr: |
+          sum(rate(traceforge_workflow_runs_total{status="failed"}[15m]))
+            / clamp_min(sum(rate(traceforge_workflow_runs_total[15m])), 1e-9) > 0.25
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: More than a quarter of workflow runs failed in the last 15 minutes.
+
+      - alert: TraceForgeModelErrorsHigh
+        expr: |
+          sum(rate(traceforge_model_calls_total{outcome="provider_error"}[10m]))
+            / clamp_min(sum(rate(traceforge_model_calls_total[10m])), 1e-9) > 0.2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: More than 20% of model attempts are failing at the provider.
+
+      - alert: TraceForgeBudgetDenials
+        expr: sum(increase(traceforge_model_calls_total{outcome="budget_denied"}[1h])) > 20
+        labels: { severity: info }
+        annotations:
+          summary: Many model calls were blocked by budgets in the last hour.
+
+      - alert: TraceForgeSpendSpike
+        expr: sum(increase(traceforge_model_cost_USD_total[1h])) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: Model spend in the last hour is above $5.
+
+      - alert: TraceForgeToolDenials
+        expr: sum(increase(traceforge_tool_calls_total{outcome="denied"}[1h])) > 20
+        labels: { severity: info }
+        annotations:
+          summary: Many tool calls were denied in the last hour (possible misconfiguration or misuse).
+
+      - alert: TraceForgeSlowModelCalls
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(traceforge_model_duration_milliseconds_bucket[10m]))) > 60000
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 95th percentile model latency is above one minute.
+
+      - alert: TraceForgeTelemetryMissing
+        expr: absent(up{job="traceforge"} == 1)
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Prometheus cannot reach the OpenTelemetry collector.
