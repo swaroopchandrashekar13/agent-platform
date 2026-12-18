@@ -200,6 +200,16 @@ describe("ChannelsPage", () => {
     expect(watch).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  it("says which channel to switch to before opening a video in YouTube Studio", async () => {
+    vi.spyOn(api, "studio").mockResolvedValue(connected());
+    wrap();
+    await userEvent.click(await screen.findByRole("button", { name: /All videos/ }));
+    const list = screen.getByRole("region", { name: /All videos/ });
+    const studio = within(list).getByRole("link", { name: "Open in YouTube Studio" });
+    expect(studio).toHaveAttribute("href", "https://studio.youtube.com/video/abcdefghijk/edit");
+    expect(within(list).getByText("To open it in YouTube Studio, switch to The Unseen Years first.")).toBeInTheDocument();
+  });
+
   it("opens one channel's videos when its card is picked", async () => {
     vi.spyOn(api, "studio").mockResolvedValue(connected());
     wrap();
