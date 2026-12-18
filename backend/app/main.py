@@ -24,6 +24,7 @@ from app.api.routes import (
     models,
     overview,
     security,
+    studio,
     workflows,
     workspace,
 )
@@ -152,6 +153,7 @@ def create_app() -> FastAPI:
         live.router,
         workspace.router,
         media.router,
+        studio.router,
     ):
         app.include_router(r, prefix="/api")
     return app

@@ -15,6 +15,7 @@ from app.models.media import (
     YouTubeConnection,
 )
 from app.models.security import AuditLog, RefreshToken, Secret, ToolCall
+from app.models.studio import StudioLink, StudioTick, TickAction, TickStatus
 from app.models.usage import UsageRecord, UsageStatus
 from app.models.user import User, UserRole
 from app.models.workflow import (
@@ -41,6 +42,10 @@ from app.models.workspace import (
 )
 
 __all__ = [
+    "StudioLink",
+    "StudioTick",
+    "TickAction",
+    "TickStatus",
     "AssetKind",
     "MediaAsset",
     "Privacy",
