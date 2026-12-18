@@ -66,7 +66,9 @@ function Swatch({ channel }: { channel?: StudioChannel }) {
   );
 }
 
-function Links({ video }: { video: StudioVideo }) {
+// YouTube Studio opens a video only while it's switched to the channel that owns it; otherwise it shows
+// "Oops, something went wrong". So the links say which channel to switch to.
+function Links({ video, channelName }: { video: StudioVideo; channelName: string }) {
   if (!video.links.length) return null;
   return (
     <ul className="mt-1 space-y-1 text-xs">
@@ -83,6 +85,7 @@ function Links({ video }: { video: StudioVideo }) {
           </a>
         </li>
       ))}
+      <li className="text-zinc-500">To open it in YouTube Studio, switch to {channelName} first.</li>
     </ul>
   );
 }
@@ -601,7 +604,7 @@ function Board({ d, ticks }: { d: StudioDashboard; ticks: StudioTick[] }) {
                         {v.uploaded_at && `, ${when(v.uploaded_at)}`}
                       </div>
                       {v.state === "failed" && v.error && <div className="text-xs text-red-300">{v.error}</div>}
-                      <Links video={v} />
+                      <Links video={v} channelName={byChannel[v.channel]?.name ?? v.channel} />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={STATE_TONE[v.state]}>{v.state_name || v.state}</Badge>
