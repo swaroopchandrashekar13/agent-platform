@@ -58,6 +58,17 @@ All backend settings are read from environment variables with the `TRACEFORGE_` 
 | `TRACEFORGE_WORKER_LEASE_SECONDS` | `120` | How long a claimed run stays locked to a worker without a heartbeat. After that another worker recovers it. |
 | `TRACEFORGE_WORKER_POLL_SECONDS` | `1` | How often an idle worker checks the queue. |
 | `TRACEFORGE_STEP_RETRY_BACKOFF_SECONDS` | `2` | First retry delay for a failed step; doubles on each retry. |
+| `TRACEFORGE_PROXY_HOPS` | `1` | Number of reverse proxies in front of the API. With `TRACEFORGE_TRUST_PROXY_HEADERS=true` the client address is read this many entries from the right of `X-Forwarded-For`. |
+| `TRACEFORGE_PROVIDER_HEALTH_CACHE_SECONDS` | `15` | How long a provider health check result is reused by the dashboard. |
+| `TRACEFORGE_DB_POOL_SIZE` | `10` | Database connections kept open per process. |
+| `TRACEFORGE_DB_MAX_OVERFLOW` | `10` | Extra connections a process may open under load. |
+| `TRACEFORGE_DB_POOL_RECYCLE_SECONDS` | `1800` | Reopen connections older than this. |
+| `TRACEFORGE_DB_STATEMENT_TIMEOUT_MS` | `30000` | Cancel any single SQL statement that runs longer (0 turns it off). |
+| `TRACEFORGE_EXPOSE_API_DOCS` | unset | Interactive API docs at `/docs`. Unset means on, except in production. |
+| `TRACEFORGE_OTEL_ENABLED` | `false` | Send OpenTelemetry traces and metrics. Needs the `otel` extra (included in the Docker image). |
+| `TRACEFORGE_OTEL_SERVICE_NAME` | `traceforge-api` | Service name on traces and metrics. |
+| `TRACEFORGE_OTEL_SAMPLE_RATIO` | `1.0` | Share of traces kept (0 to 1). |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318` | Standard OpenTelemetry variable: where OTLP/HTTP data is sent. Other `OTEL_*` variables (headers, intervals) work as documented by OpenTelemetry. |
 | `TRACEFORGE_TEST_DATABASE_URL` | `.../traceforge_test` | Used by the test suite only. Tests drop and recreate the schema in this database. |
 
 Frontend (Vite):
@@ -66,6 +77,8 @@ Frontend (Vite):
 | --- | --- | --- |
 | `VITE_API_BASE` | `/api` | API base path or URL used by the browser. |
 | `VITE_API_PROXY` | `http://localhost:8000` | Dev server proxy target for `/api`. |
+
+Production values and the startup guard are described in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Provider keys are server-side only. They are never placed in prompts, API responses, logs or the
 frontend bundle.

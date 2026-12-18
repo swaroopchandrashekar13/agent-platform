@@ -2,10 +2,31 @@
 
 A platform for running a team of AI agents with hard cost controls. Phase 1 built the
 foundation with one working agent, Phase 2 added multi-agent orchestration, Phase 3 made the
-workforce observable and controlled, Phase 4 added three complete workflows, and **Phase 5**
-adds a YouTube video pipeline.
+workforce observable and controlled, Phase 4 added three complete workflows, Phase 5 added a
+YouTube video pipeline, and **Phase 6** prepares it for production.
 
-## What Phase 5 adds
+## What Phase 6 adds
+
+- **Monitoring with OpenTelemetry**: traces for every request, workflow run, step, model call
+  and tool call, plus metrics for calls, tokens, cost, latency and outcomes. Off until you turn
+  it on; prompts, outputs and secrets are never recorded. Logs carry the trace id.
+- **Health checks**: `/api/health/live` and `/api/health/ready` (database, migrations, storage,
+  worker), and a preflight command a deployment runs before taking traffic.
+- **Production guard**: in production the server refuses to start with a weak signing key, no
+  vault key, the development database password, insecure CORS or cookies, or http URLs.
+- **Security**: bandit rules in the linter, dependency audits, secret scanning and image
+  scanning in CI, locked dependencies with hashes, hardened containers, safer client-address
+  handling behind proxies.
+- **Deployment, ready to run but not run**: production images, a Compose stack with Caddy
+  (free TLS), a deploy script with preflight and automatic rollback, backups and restore, a
+  release workflow for images, and an opt-in, approval-gated deploy job.
+- **Performance**: a load test script, and the dashboard's busiest page made 7× faster
+  (226 requests a second with 20 clients on one process, no errors).
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/OPERATIONS.md](docs/OPERATIONS.md) and
+[docs/SECURITY.md](docs/SECURITY.md).
+
+## What Phase 5 added
 
 - **YouTube video pipeline**: researches a topic from your notes and similar videos, plans the
   angle, writes a script, has it reviewed, and waits for your approval. It then narrates the
@@ -117,7 +138,7 @@ createdb -O traceforge traceforge_test
 # backend
 cd backend
 cp .env.example .env                         # then set TRACEFORGE_JWT_SECRET
-uv venv && uv pip install -e ".[dev]"
+uv venv && uv pip install -e ".[dev,otel]"
 .venv/bin/alembic upgrade head
 .venv/bin/uvicorn app.main:app --reload --port 8000
 
@@ -127,7 +148,7 @@ npm install
 npm run dev                                  # http://localhost:5173
 ```
 
-API docs are served at http://localhost:8000/docs.
+API docs are served at http://localhost:8000/docs (turned off in production).
 
 ## Tests
 
@@ -147,6 +168,10 @@ API.
 - [Control and security](docs/CONTROL_AND_SECURITY.md): live feed, costs, routing, approvals, stops, tools, sessions, secrets, audit
 - [Phase 4 workflows](docs/WORKFLOWS_PHASE_4.md): job, PhD and research workflows, tools, email
 - [YouTube pipeline](docs/YOUTUBE_PIPELINE.md): video production, publishing approval, statistics
+- [Deployment](docs/DEPLOYMENT.md): production stack, deploy and rollback, releases
+- [Deploy on AWS (free plan)](docs/DEPLOY_AWS.md): one t3.micro, HTTPS for portal.swaroopchand.in
+- [Operations](docs/OPERATIONS.md): health checks, logs, traces and metrics, alerts, backups, runbooks, load test
+- [Security](docs/SECURITY.md): threat model, controls, known limits, go-live checklist
 - [Environment variables](docs/ENVIRONMENT.md)
 
 ## Layout
@@ -154,5 +179,6 @@ API.
 ```
 backend/   FastAPI app, gateway, agent runtime, Alembic migrations, tests
 frontend/  React + TypeScript dashboard
+deploy/    Production Compose stack, Caddy, deploy/backup/restore scripts, monitoring config
 docs/      Plan and reference docs
 ```

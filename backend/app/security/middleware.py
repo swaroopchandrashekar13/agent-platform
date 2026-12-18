@@ -54,7 +54,11 @@ def install(app: FastAPI) -> None:
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
             return JSONResponse({"detail": "Request body too large"}, status_code=413)
-        if settings.rate_limit_enabled and path.startswith("/api/") and path != "/api/health":
+        if (
+            settings.rate_limit_enabled
+            and path.startswith("/api/")
+            and not path.startswith("/api/health")
+        ):
             key, limit = _rate_key(request)
             allowed, retry_after = request.app.state.limiter.hit(key, limit)
             if not allowed:

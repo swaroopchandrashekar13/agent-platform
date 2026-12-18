@@ -20,7 +20,7 @@ from app.core.config import get_settings
 from app.tools.http import USER_AGENT
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
-TOKEN_URL = "https://oauth2.googleapis.com/token"
+TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 - public Google endpoint
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = "https://www.googleapis.com/youtube/v3"
 UPLOAD_API = "https://www.googleapis.com/upload/youtube/v3"
@@ -94,7 +94,8 @@ class YouTubeClient:
 
     async def exchange_code(self, code: str) -> dict:
         s = get_settings()
-        assert s.youtube_client_secret is not None
+        if s.youtube_client_secret is None:
+            raise RuntimeError("s.youtube_client_secret is missing")
         async with self._http() as http:
             resp = await http.post(
                 TOKEN_URL,
@@ -120,7 +121,8 @@ class YouTubeClient:
         s = get_settings()
         if not oauth_configured():
             raise YouTubeError("YouTube isn't set up on this deployment (no OAuth client)")
-        assert s.youtube_client_secret is not None
+        if s.youtube_client_secret is None:
+            raise RuntimeError("s.youtube_client_secret is missing")
         async with self._http() as http:
             resp = await http.post(
                 TOKEN_URL,

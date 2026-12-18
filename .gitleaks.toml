@@ -1,0 +1,12 @@
+# Gitleaks settings for this repository. Start from the default rules.
+[extend]
+useDefault = true
+
+# Early commits used a fixed, made-up Fernet key in the test fixtures
+# (it decodes to "case-test-key-not-for-production"). Tests now generate a
+# fresh key on every run, but the value stays in git history, so the weekly
+# full-history scan would keep reporting it. Only this exact value is allowed.
+[allowlist]
+description = "Made-up test fixture key kept in early history"
+regexTarget = "match"
+regexes = ['''Y2FzZS10ZXN0LWtleS1ub3QtZm9yLXByb2R1Y3Rpb24=''']
