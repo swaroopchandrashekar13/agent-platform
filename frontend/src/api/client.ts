@@ -39,6 +39,9 @@ import type {
   Video,
   VideoSummary,
   YouTubeStatus,
+  StudioKey,
+  StudioStatus,
+  StudioTick,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api";
@@ -294,4 +297,12 @@ export const api = {
   youtubeStatus: () => request<YouTubeStatus>("/youtube/status"),
   connectYouTube: () => request<{ url: string }>("/youtube/connect", { method: "POST" }),
   disconnectYouTube: () => request<void>("/youtube/disconnect", { method: "POST" }),
+
+  studio: () => request<StudioStatus>("/studio"),
+  makeStudioKey: () => request<StudioKey>("/studio/key", { method: "POST" }),
+  disconnectStudio: () => request<void>("/studio/key", { method: "DELETE" }),
+  markUploaded: (body: { key: string; video?: string; short?: string; privacy: string }) =>
+    request<StudioTick>("/studio/ticks", { method: "POST", body: json(body) }),
+  undoUploaded: (key: string) => request<StudioTick>("/studio/ticks/undo", { method: "POST", body: json({ key }) }),
+  cancelTick: (id: string) => request<void>(`/studio/ticks/${id}`, { method: "DELETE" }),
 };
