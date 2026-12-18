@@ -3,7 +3,7 @@
 #   dev  - the Vite dev server (used by the development docker-compose.yml)
 #   prod - the built dashboard served by an unprivileged nginx (default)
 
-FROM node:22-slim AS deps
+FROM node:25-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
