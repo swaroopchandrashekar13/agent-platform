@@ -4,7 +4,7 @@
 # Dependencies come from requirements.lock, pinned with hashes, so every build installs the
 # same packages. Regenerate it after changing pyproject.toml (see docs/DEPLOYMENT.md).
 
-FROM python:3.13-slim AS build
+FROM python:3.15-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
@@ -15,7 +15,7 @@ COPY app ./app
 RUN pip install --no-deps . \
     && pip uninstall -y pip
 
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 # ffmpeg (with its built-in flite voice) and DejaVu fonts are needed by the video pipeline.
 # Debian security fixes released after the base image was built are applied too.
 # pip is removed: nothing installs packages at run time, and its bundled copies of
