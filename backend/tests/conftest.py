@@ -13,6 +13,14 @@ os.environ["TRACEFORGE_ENVIRONMENT"] = "test"
 os.environ["TRACEFORGE_JWT_SECRET"] = "test-secret-not-for-production-0123456789"
 os.environ["TRACEFORGE_LOG_JSON"] = "false"
 os.environ["TRACEFORGE_LOG_LEVEL"] = "WARNING"
+import tempfile  # noqa: E402
+
+from cryptography.fernet import Fernet  # noqa: E402
+
+# Media files made by tests go to a throwaway folder.
+os.environ["TRACEFORGE_MEDIA_ROOT"] = tempfile.mkdtemp(prefix="traceforge-media-")
+# A fresh throwaway Fernet key for the secret vault, made for each test run.
+os.environ["TRACEFORGE_SECRETS_KEY"] = Fernet.generate_key().decode()
 
 import json  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -33,6 +41,9 @@ from app.gateway.providers.demo import DemoProvider  # noqa: E402
 from app.gateway.providers.ollama import OllamaProvider  # noqa: E402
 from app.gateway.registry import ModelCatalog  # noqa: E402
 from app.main import app  # noqa: E402
+from app.orchestrator.checkpoint import Checkpointer  # noqa: E402
+from app.orchestrator.engine import WorkflowEngine  # noqa: E402
+from app.orchestrator.worker import WorkflowWorker  # noqa: E402
 
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -55,11 +66,27 @@ async def engine(migrated_db):
     await db_module.dispose_engine()
 
 
+@pytest.fixture(scope="session")
+async def checkpoint_saver(engine):
+    """LangGraph's PostgreSQL checkpointer on the test database (creates its tables)."""
+    cp = Checkpointer(TEST_DB)
+    saver = await cp.open()
+    yield saver
+    await cp.close()
+
+
 @pytest.fixture(autouse=True)
-async def clean_tables(engine):
+async def clean_tables(engine, checkpoint_saver):
     async with engine.begin() as conn:
         await conn.execute(
-            text("TRUNCATE usage_records, executions, agents, budget_policies, users CASCADE")
+            text(
+                "TRUNCATE studio_ticks, studio_links, video_stats, media_assets, youtube_connections, video_projects, outbox_messages, research_contacts, job_applications, "
+                "knowledge_documents, candidate_profiles, notifications, audit_logs, refresh_tokens, secrets, tool_calls, "
+                "approval_requests, user_settings, system_controls, "
+                "workflow_events, agent_messages, workflow_step_runs, workflow_runs, "
+                "workflows, usage_records, executions, agents, budget_policies, users, "
+                "checkpoints, checkpoint_blobs, checkpoint_writes CASCADE"
+            )
         )
     yield
 
@@ -155,6 +182,7 @@ async def client(sessionmaker, fake_ollama):
     gateway = build_gateway(sessionmaker, ollama=fake_ollama)
     app.state.gateway = gateway
     app.state.runtime = AgentRuntime(gateway)
+    app.state.limiter.reset()
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
@@ -172,3 +200,10 @@ async def register_and_login(client, email="owner@example.com", password="correc
 async def auth(client):
     headers, _ = await register_and_login(client)
     return headers
+
+
+def build_worker(
+    sessionmaker, gateway: ModelGateway, saver, *, worker_id: str = "test-worker", **kwargs
+) -> WorkflowWorker:
+    engine = WorkflowEngine(sessionmaker, AgentRuntime(gateway), saver, retry_backoff_seconds=0)
+    return WorkflowWorker(sessionmaker, engine, worker_id=worker_id, **kwargs)

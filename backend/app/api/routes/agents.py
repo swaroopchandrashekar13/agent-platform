@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.agents.runtime import AgentInactiveError
+from app.agents.service import agent_from_template
 from app.agents.templates import TEMPLATES
 from app.api.deps import CurrentUser, GatewayDep, RuntimeDep, SessionDep
 from app.models import Agent, Execution
@@ -18,6 +19,7 @@ from app.schemas.agent import (
     TemplateOut,
 )
 from app.schemas.execution import ExecutionOut
+from app.security.audit import audit
 
 router = APIRouter(tags=["agents"])
 
@@ -59,21 +61,7 @@ async def install_template(key: str, user: CurrentUser, session: SessionDep) -> 
     tpl = TEMPLATES.get(key)
     if tpl is None:
         raise HTTPException(status_code=404, detail="Template not found")
-    agent = Agent(
-        owner_id=user.id,
-        name=tpl.name,
-        role=tpl.role,
-        description=tpl.description,
-        department=tpl.department,
-        model=tpl.model,
-        task_type=tpl.task_type,
-        system_prompt=tpl.system_prompt,
-        tools=[],
-        max_iterations=tpl.max_iterations,
-        budget_limit_usd=tpl.budget_limit_usd,
-        approval_required=tpl.approval_required,
-        template_key=tpl.key,
-    )
+    agent = agent_from_template(user.id, key)
     session.add(agent)
     return await _save(session, agent)
 
@@ -105,6 +93,7 @@ async def get_agent(agent_id: uuid.UUID, user: CurrentUser, session: SessionDep)
 async def update_agent(
     agent_id: uuid.UUID,
     body: AgentUpdate,
+    request: Request,
     user: CurrentUser,
     session: SessionDep,
     gateway: GatewayDep,
@@ -115,6 +104,17 @@ async def update_agent(
         _check_model(gateway, changes["model"])
     for field, value in changes.items():
         setattr(agent, field, value)
+    sensitive = {"tools", "approval_required", "budget_limit_usd", "status", "model"}
+    if sensitive & changes.keys():
+        audit(
+            session,
+            action="agent.permissions_changed",
+            user_id=user.id,
+            request=request,
+            target_type="agent",
+            target_id=agent.id,
+            detail={k: str(v) for k, v in changes.items() if k in sensitive},
+        )
     return await _save(session, agent)
 
 
@@ -155,8 +155,19 @@ async def clone_agent(agent_id: uuid.UUID, user: CurrentUser, session: SessionDe
 
 
 @router.delete("/agents/{agent_id}", status_code=204)
-async def delete_agent(agent_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> None:
+async def delete_agent(
+    agent_id: uuid.UUID, request: Request, user: CurrentUser, session: SessionDep
+) -> None:
     agent = await _get_owned(session, user, agent_id)
+    audit(
+        session,
+        action="agent.deleted",
+        user_id=user.id,
+        request=request,
+        target_type="agent",
+        target_id=agent.id,
+        detail={"name": agent.name},
+    )
     await session.delete(agent)
     await session.commit()
 

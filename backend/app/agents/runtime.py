@@ -15,6 +15,7 @@ from app.core.logging import get_logger
 from app.gateway.base import ChatMessage
 from app.gateway.gateway import GatewayError, GatewayRequest, ModelGateway
 from app.models import Agent, AgentStatus, BudgetPolicy, Execution, ExecutionStatus
+from app.security.injection import scan
 
 log = get_logger(__name__)
 
@@ -28,6 +29,9 @@ PLATFORM_POLICY = (
     "- You have no tools in this step and cannot take actions outside this reply.\n"
     "- Never fabricate facts, qualifications, citations or results.\n"
 )
+
+
+HALTED_PREFIX = "Stopped:"
 
 
 class AgentInactiveError(Exception):
@@ -49,8 +53,24 @@ class AgentRuntime:
         self.gateway = gateway
 
     async def run(
-        self, session: AsyncSession, *, agent: Agent, user_id: uuid.UUID, input_text: str
+        self,
+        session: AsyncSession,
+        *,
+        agent: Agent,
+        user_id: uuid.UUID,
+        input_text: str,
+        workflow_id: uuid.UUID | None = None,
+        workflow_run_id: uuid.UUID | None = None,
+        step_key: str | None = None,
+        task_type: str | None = None,
+        context: list[ChatMessage] | None = None,
     ) -> Execution:
+        """Run one agent once.
+
+        `context` holds earlier turns (for example revision feedback from the orchestrator);
+        the input is always the last user message. Workflow fields tie the execution and its
+        model calls to a workflow run so per-run budgets and logs work.
+        """
         if agent.status != AgentStatus.active:
             raise AgentInactiveError(f"Agent '{agent.name}' is inactive")
 
@@ -60,13 +80,23 @@ class AgentRuntime:
             status=ExecutionStatus.running,
             input={"text": input_text},
             started_at=datetime.now(UTC),
+            workflow_id=workflow_id,
+            workflow_run_id=workflow_run_id,
+            step_key=step_key,
+            security_flags=scan(input_text),
         )
+        if execution.security_flags:
+            log.warning(
+                "agent.injection_suspected",
+                agent_id=str(agent.id),
+                patterns=[f["pattern"] for f in execution.security_flags],
+            )
         session.add(execution)
         await session.commit()  # visible as running before the model call starts
 
         policy = await session.get(BudgetPolicy, user_id)
         max_tokens = policy.max_tokens_per_request if policy else 2048
-        messages = [ChatMessage(role="user", content=wrap_input(input_text))]
+        messages = [*(context or []), ChatMessage(role="user", content=wrap_input(input_text))]
 
         try:
             for iteration in range(1, agent.max_iterations + 1):
@@ -79,8 +109,9 @@ class AgentRuntime:
                         system=build_system_prompt(agent),
                         messages=messages,
                         model=agent.model,
-                        task_type=agent.task_type,
+                        task_type=task_type or agent.task_type,
                         max_tokens=max_tokens,
+                        workflow_run_id=workflow_run_id,
                     )
                 )
                 execution.prompt_tokens += result.prompt_tokens

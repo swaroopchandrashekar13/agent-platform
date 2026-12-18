@@ -1,0 +1,17 @@
+# Gitleaks settings for this repository. Start from the default rules.
+[extend]
+useDefault = true
+
+# Made-up values in the test suite that the generic-api-key rule mistakes for secrets:
+# - a fixed Fernet key from early test fixtures (it decodes to
+#   "case-test-key-not-for-production"); tests now generate a fresh key per run,
+#   but the value stays in git history;
+# - the password of a throwaway test account in backend/tests/test_costs_routing.py.
+# Only these exact values are allowed; every other match still fails the scan.
+[allowlist]
+description = "Made-up test fixture values"
+regexTarget = "match"
+regexes = [
+  '''Y2FzZS10ZXN0LWtleS1ub3QtZm9yLXByb2R1Y3Rpb24=''',
+  '''pw-1234567890''',
+]

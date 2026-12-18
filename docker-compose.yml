@@ -1,4 +1,5 @@
 # Local development stack. Everything here is free and runs on your machine.
+# For production use deploy/docker-compose.prod.yml instead (docs/DEPLOYMENT.md).
 # Start: docker compose up --build        (add --profile ollama for a local model server)
 services:
   db:
@@ -16,6 +17,8 @@ services:
 
   backend:
     build: ./backend
+    # The image does not migrate on start (production runs migrations as a release step).
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     env_file:
       - path: ./backend/.env
         required: false
@@ -26,8 +29,23 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
+  # Optional extra workers: the API already runs workers in-process. Start more with
+  #   docker compose --profile workers up --scale worker=3
+  worker:
+    build: ./backend
+    profiles: ["workers"]
+    command: ["python", "-m", "app.worker"]
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      TRACEFORGE_DATABASE_URL: postgresql+asyncpg://traceforge:traceforge@db:5432/traceforge
+      TRACEFORGE_OLLAMA_BASE_URL: http://ollama:11434
+    depends_on:
+      db: { condition: service_healthy }
+
   frontend:
-    build: ./frontend
+    build: { context: ./frontend, target: dev }
     environment:
       VITE_API_PROXY: http://backend:8000
     ports: ["5173:5173"]

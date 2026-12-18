@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import type { Agent, AgentInput } from "../api/types";
 import { Button, ErrorNote, Field, Input, Select, Textarea } from "./ui";
 
-const TASK_TYPES = ["general", "classification", "summarization", "research", "reasoning", "code"];
+const TASK_TYPES = ["general", "classification", "summarization", "research", "reasoning", "code", "writing"];
 
 const blank: Partial<AgentInput> = {
   name: "",
@@ -18,6 +18,7 @@ const blank: Partial<AgentInput> = {
   budget_limit_usd: "0.50",
   approval_required: true,
   status: "active",
+  tools: [],
 };
 
 export function AgentForm({
@@ -33,6 +34,14 @@ export function AgentForm({
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const models = useQuery({ queryKey: ["models"], queryFn: api.models });
+  const tools = useQuery({ queryKey: ["tools"], queryFn: api.tools });
+  const toggleTool = (name: string, on: boolean) =>
+    setValues((s) => {
+      const current = new Set(s.tools ?? []);
+      if (on) current.add(name);
+      else current.delete(name);
+      return { ...s, tools: [...current].sort() };
+    });
   const set = <K extends keyof AgentInput>(k: K, v: AgentInput[K]) => setValues((s) => ({ ...s, [k]: v }));
 
   async function submit(e: FormEvent) {
@@ -41,9 +50,9 @@ export function AgentForm({
     setError(null);
     try {
       const { name, role, description, department, model, task_type, system_prompt, max_iterations,
-        budget_limit_usd, approval_required, status } = values;
+        budget_limit_usd, approval_required, status, tools } = values;
       await onSubmit({ name, role, description, department, model, task_type, system_prompt,
-        max_iterations, budget_limit_usd, approval_required, status });
+        max_iterations, budget_limit_usd, approval_required, status, tools });
     } catch (err) {
       setError(err);
     } finally {
@@ -108,6 +117,32 @@ export function AgentForm({
           onChange={(e) => set("approval_required", e.target.checked)} />
         Require my approval before this agent takes external actions
       </label>
+      <fieldset className="md:col-span-2">
+        <legend className="mb-1 text-sm font-medium text-zinc-300">Tools this agent may use</legend>
+        <p className="mb-2 text-xs text-zinc-500">
+          Agents can only call tools assigned here. Tools that act outside TraceForge always wait for
+          your approval; tools that change things inside it wait when approval is required above.
+        </p>
+        <div className="grid gap-2 md:grid-cols-2">
+          {tools.data?.map((t) => (
+            <label key={t.name} className="flex items-start gap-2 rounded-lg border border-zinc-800 p-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                disabled={!t.enabled}
+                checked={(values.tools ?? []).includes(t.name)}
+                onChange={(e) => toggleTool(t.name, e.target.checked)}
+              />
+              <span>
+                <span className="font-mono text-xs">{t.name}</span>{" "}
+                <span className="text-xs text-zinc-500">({t.permission})</span>
+                <span className="block text-xs text-zinc-400">{t.description}</span>
+                {!t.enabled && <span className="block text-xs text-amber-300">{t.disabled_reason}</span>}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="md:col-span-2 space-y-3">
         <ErrorNote error={error} />
         <Button type="submit" disabled={busy}>{busy ? "Saving..." : submitLabel}</Button>
