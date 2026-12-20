@@ -787,7 +787,45 @@ export interface StudioTick {
   done_at: string | null;
 }
 
+export type StudioRouting = {
+  primary: "codex" | "claude";
+  mode: "split" | "fallback" | "single";
+  codex_model: string;
+  claude_model: string;
+};
+
+export interface StudioPackage {
+  key: string;
+  title: string;
+  format: "long" | "short";
+  channel_id: string;
+  digest: string;
+  youtube_id: string | null;
+}
+
+export interface StudioJob {
+  id: string;
+  topic: string;
+  angle: string;
+  channel: string;
+  created: string;
+  stage: string;
+  state: "queued" | "writing" | "rendering" | "review" | "blocked" | "uploading" | "cancelled" | "complete";
+  project?: string | null;
+  routing: StudioRouting;
+  packages: StudioPackage[];
+  approvals: Record<string, { expires: number }>;
+}
+
+export interface StudioProduction {
+  seen?: number;
+  paused: boolean;
+  preferences: StudioRouting;
+  jobs: StudioJob[];
+}
+
 export interface StudioStatus {
+  production?: StudioProduction | null;
   connected: boolean;
   key_hint: string | null;
   last_sync_at: string | null;

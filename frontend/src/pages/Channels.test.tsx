@@ -132,6 +132,32 @@ const connected = (over: Partial<StudioStatus> = {}, ticks: StudioTick[] = []): 
 afterEach(() => vi.restoreAllMocks());
 
 describe("ChannelsPage", () => {
+  it("requires review and two explicit answers for one exact upload", async () => {
+    const user = userEvent.setup();
+    const prefs = { primary: "codex", mode: "split", codex_model: "", claude_model: "" } as const;
+    const production = {
+      seen: Date.now() / 1000, paused: false, preferences: prefs,
+      jobs: [{
+        id: "pilot", channel: "hard-light", topic: "First film", angle: "", created: new Date().toISOString(),
+        stage: "Ready", state: "review" as const, routing: prefs, approvals: {},
+        packages: [{ key: "main", title: "Pilot", format: "long" as const, digest: "a".repeat(64),
+          channel_id: "UC" + "b".repeat(22), youtube_id: null }],
+      }],
+    };
+    vi.spyOn(api, "studio").mockResolvedValue(connected({ production }));
+    const post = vi.spyOn(api, "production").mockResolvedValue(production);
+    wrap();
+    await user.click(await screen.findByText("Review this file"));
+    const approve = screen.getByRole("button", { name: /Approve one Private upload/ });
+    expect(approve).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText(/Made for kids/), "no");
+    await user.selectOptions(screen.getByLabelText(/Realistic altered/), "yes");
+    expect(approve).toBeDisabled();
+    await user.click(screen.getByLabelText(/I reviewed this video/));
+    await user.click(approve);
+    expect(post.mock.calls[0][0]).toEqual({ action: "approve", id: "pilot", key: "main", digest: "a".repeat(64),
+      made_for_kids: false, altered_content: true });
+  });
   it("offers to connect the studio when none is connected, and shows the key once", async () => {
     vi.spyOn(api, "studio").mockResolvedValue({
       connected: false,

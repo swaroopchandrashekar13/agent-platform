@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ChevronDown, ChevronRight, Copy } from "lucide-react";
 import { useState } from "react";
+import { ProductionDesk } from "./ProductionDesk";
 import { api } from "../api/client";
 import type { StudioChannel, StudioDashboard, StudioKey, StudioState, StudioStatus, StudioTick, StudioVideo } from "../api/types";
 import { Badge, Button, Card, Empty, ErrorNote, Field, Input, PageHeader, Select, when } from "../components/ui";
@@ -637,7 +638,7 @@ function Board({ d, ticks }: { d: StudioDashboard; ticks: StudioTick[] }) {
 }
 
 export function ChannelsPage() {
-  const q = useQuery({ queryKey: ["studio"], queryFn: api.studio, refetchInterval: 30_000 });
+  const q = useQuery({ queryKey: ["studio"], queryFn: api.studio, refetchInterval: (query) => query.state.data?.production?.jobs.length ? 15_000 : 30_000 });
   const s = q.data;
   const d = s?.dashboard;
   return (
@@ -646,7 +647,7 @@ export function ChannelsPage() {
         title="YouTube channels"
         subtitle={
           s?.snapshot_at
-            ? `Updated ${ago(s.snapshot_at)}${d ? `. Production is ${d.on ? "running" : "stopped"}.` : "."}`
+            ? `Updated ${ago(s.snapshot_at)}${d ? `. Laptop schedule is ${d.on ? "running" : "stopped"}.` : "."}`
             : "All four channels, sent by the studio on your laptop."
         }
       />
@@ -661,6 +662,7 @@ export function ChannelsPage() {
               Ticks you make here wait until it's back on.
             </div>
           )}
+          {d && s.production && <ProductionDesk dashboard={d} desk={s.production} />}
           {d ? (
             <Board d={d} ticks={s.ticks} />
           ) : s.connected ? (

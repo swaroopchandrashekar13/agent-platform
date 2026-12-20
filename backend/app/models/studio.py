@@ -36,6 +36,7 @@ class StudioLink(UUIDPk, Timestamps, Base):
     key_hint: Mapped[str] = mapped_column(String(8), nullable=False)
     # The studio's dashboard, already checked and trimmed by app.studio.snapshot.
     snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    production: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     snapshot_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     studio_version: Mapped[str | None] = mapped_column(String(40), nullable=True)

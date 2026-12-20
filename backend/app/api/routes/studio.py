@@ -36,6 +36,7 @@ from app.schemas.studio import (
     UndoIn,
 )
 from app.security.audit import audit
+from app.studio import production as prod
 from app.studio import snapshot as snap
 
 router = APIRouter(tags=["studio"])
@@ -100,6 +101,7 @@ async def studio_dashboard(user: CurrentUser, session: SessionDep):
     )
     if link is None:
         return out
+    out.production = prod.read(link, _now())
     out.key_hint = link.key_hint
     out.last_sync_at = link.last_sync_at
     out.snapshot_at = link.snapshot_at
@@ -107,6 +109,36 @@ async def studio_dashboard(user: CurrentUser, session: SessionDep):
     out.dashboard = snap.for_page(link.snapshot) if link.snapshot else None
     out.ticks = [TickOut.model_validate(t) for t in await _ticks(session, user.id)]
     return out
+
+
+@router.post("/studio/production")
+async def production_command(
+    body: prod.Command, user: CurrentUser, session: SessionDep, request: Request
+):
+    link = (
+        await session.execute(
+            select(StudioLink).where(StudioLink.owner_id == user.id).with_for_update()
+        )
+    ).scalar_one_or_none()
+    if link is None:
+        raise HTTPException(status_code=409, detail="Connect your laptop first.")
+    state = prod.command(link, body, _now())
+    audit(
+        session,
+        action="studio.production." + body.action,
+        user_id=user.id,
+        request=request,
+        target_type="studio_link",
+        detail={
+            "job": str(body.id),
+            "package": body.key,
+            "digest": body.digest,
+            "made_for_kids": body.made_for_kids,
+            "altered_content": body.altered_content,
+        },
+    )
+    await session.commit()
+    return state
 
 
 @router.post("/studio/key", response_model=KeyOut, status_code=201)
@@ -277,7 +309,9 @@ async def studio_by_key(
         raise refused
     link = (
         await session.execute(
-            select(StudioLink).where(StudioLink.key_hash == _hash(creds.credentials))
+            select(StudioLink)
+            .where(StudioLink.key_hash == _hash(creds.credentials))
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if link is None:
@@ -285,7 +319,7 @@ async def studio_by_key(
     return link
 
 
-@router.post("/studio/sync", response_model=SyncOut)
+@router.post("/studio/sync", response_model=SyncOut, response_model_exclude_unset=True)
 async def studio_sync(
     body: SyncIn, session: SessionDep, link: Annotated[StudioLink, Depends(studio_by_key)]
 ):
@@ -339,8 +373,10 @@ async def studio_sync(
         .scalars()
         .all()
     )
+    commands = prod.reconcile(link, body.production, now) if body.production is not None else None
     await session.commit()
     return SyncOut(
+        **({"production": commands} if commands is not None else {}),
         ticks=[
             SyncTick(
                 id=t.id,
@@ -354,7 +390,7 @@ async def studio_sync(
             )
             for t in pending
         ],
-        every_seconds=SYNC_EVERY_SECONDS,
+        every_seconds=15 if commands and commands["jobs"] else SYNC_EVERY_SECONDS,
     )
 
 

@@ -299,6 +299,8 @@ export const api = {
   disconnectYouTube: () => request<void>("/youtube/disconnect", { method: "POST" }),
 
   studio: () => request<StudioStatus>("/studio"),
+  production: (body: Record<string, unknown>) =>
+    request<NonNullable<StudioStatus["production"]>>("/studio/production", { method: "POST", body: json(body) }),
   makeStudioKey: () => request<StudioKey>("/studio/key", { method: "POST" }),
   disconnectStudio: () => request<void>("/studio/key", { method: "DELETE" }),
   markUploaded: (body: { key: string; video?: string; short?: string; privacy: string }) =>

@@ -8,6 +8,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.studio.production import Report
+
 
 class TickOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -26,6 +28,7 @@ class TickOut(BaseModel):
 
 
 class StudioOut(BaseModel):
+    production: dict[str, Any] | None = None
     connected: bool
     key_hint: str | None = None
     last_sync_at: datetime | None = None
@@ -62,6 +65,7 @@ class TickResult(BaseModel):
 
 
 class SyncIn(BaseModel):
+    production: list[Report] | None = Field(None, max_length=50)
     version: str | None = Field(default=None, max_length=40)
     # Left out when nothing changed since the last one the studio sent: the call then only
     # reports tick results and collects new ticks.
@@ -81,5 +85,6 @@ class SyncTick(BaseModel):
 
 
 class SyncOut(BaseModel):
+    production: dict[str, Any] | None = None
     ticks: list[SyncTick]
     every_seconds: int
